@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'presentation/inventory/inventory_screen.dart';
 import 'presentation/builds/build_detail_screen.dart';
 import 'presentation/builds/builds_list_screen.dart';
+import 'presentation/providers.dart';
 
 class KeyventoryApp extends StatelessWidget {
   const KeyventoryApp({super.key});
@@ -19,15 +21,8 @@ class KeyventoryApp extends StatelessWidget {
   }
 }
 
-class HomeShell extends StatefulWidget {
+class HomeShell extends ConsumerWidget {
   const HomeShell({super.key});
-
-  @override
-  State<HomeShell> createState() => _HomeShellState();
-}
-
-class _HomeShellState extends State<HomeShell> {
-  int _index = 0; // 0 as "Inventory" page is the default page when the app starts
 
   static const _screens = [
     InventoryScreen(),
@@ -36,13 +31,15 @@ class _HomeShellState extends State<HomeShell> {
   ];
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final index = ref.watch(currentTabProvider);
+
     return Scaffold(
-      // indexedstack (keeps each tab alive when you switch away)
-      body: IndexedStack(index: _index, children: _screens),
+      body: IndexedStack(index: index, children: _screens),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() => _index = i),
+        selectedIndex: index,
+        onDestinationSelected: (i) =>
+            ref.read(currentTabProvider.notifier).state = i,
         destinations: const [
           NavigationDestination(
               icon: Icon(Icons.inventory_2_outlined),
@@ -61,4 +58,3 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 }
-
