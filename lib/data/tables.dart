@@ -7,6 +7,7 @@ class Components extends Table {
   TextColumn get category => text()(); // pcb, switch, keycap
   TextColumn get ownershipStatus =>
       text().withDefault(const Constant('user-owned'))(); // or catalogue
+  IntColumn get quantity => integer().withDefault(const Constant(1))();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 }
 
@@ -16,6 +17,7 @@ class ComponentSpecs extends Table {
       integer().references(Components, #id, onDelete: KeyAction.cascade)();
   TextColumn get specKey => text()();   // such as stem_type
   TextColumn get specValue => text()(); // such as MX
+  
 }
 
 class Builds extends Table {
@@ -32,6 +34,7 @@ class BuildComponents extends Table {
   IntColumn get componentId =>
       integer().references(Components, #id, onDelete: KeyAction.cascade)();
   DateTimeColumn get assignedAt => dateTime().withDefault(currentDateAndTime)();
+  IntColumn get quantity => integer().withDefault(const Constant(1))();
 }
 
 class CompatibilityRules extends Table {
@@ -41,4 +44,22 @@ class CompatibilityRules extends Table {
   TextColumn get specKeyA => text()();
   TextColumn get specKeyB => text()();
   TextColumn get operator => text()(); // 'equals', 'contains'
+  TextColumn get skipIfPresent => text().nullable()();
+    // rule only applies when part a has this value for specKeyA
+  TextColumn get onlyWhenValueA => text().nullable()();
+  // instead of matching a to b, part b must have exactly this value for specKeyB
+  TextColumn get requiredValueB => text().nullable()();
+}
+
+// options the user adds through "others". fieldId is the config id of the
+// dropdown ('layout', or 'Keycap.material' for the per-category ones).
+class SpecOptions extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get fieldId => text()();
+  TextColumn get value => text()();
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+        {fieldId, value},
+      ];
 }

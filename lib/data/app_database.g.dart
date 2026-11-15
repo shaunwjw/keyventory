@@ -65,6 +65,18 @@ class $ComponentsTable extends Components
     requiredDuringInsert: false,
     defaultValue: const Constant('user-owned'),
   );
+  static const VerificationMeta _quantityMeta = const VerificationMeta(
+    'quantity',
+  );
+  @override
+  late final GeneratedColumn<int> quantity = GeneratedColumn<int>(
+    'quantity',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -84,6 +96,7 @@ class $ComponentsTable extends Components
     manufacturer,
     category,
     ownershipStatus,
+    quantity,
     createdAt,
   ];
   @override
@@ -137,6 +150,12 @@ class $ComponentsTable extends Components
         ),
       );
     }
+    if (data.containsKey('quantity')) {
+      context.handle(
+        _quantityMeta,
+        quantity.isAcceptableOrUnknown(data['quantity']!, _quantityMeta),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -172,6 +191,10 @@ class $ComponentsTable extends Components
         DriftSqlType.string,
         data['${effectivePrefix}ownership_status'],
       )!,
+      quantity: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}quantity'],
+      )!,
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -191,6 +214,7 @@ class Component extends DataClass implements Insertable<Component> {
   final String manufacturer;
   final String category;
   final String ownershipStatus;
+  final int quantity;
   final DateTime createdAt;
   const Component({
     required this.id,
@@ -198,6 +222,7 @@ class Component extends DataClass implements Insertable<Component> {
     required this.manufacturer,
     required this.category,
     required this.ownershipStatus,
+    required this.quantity,
     required this.createdAt,
   });
   @override
@@ -208,6 +233,7 @@ class Component extends DataClass implements Insertable<Component> {
     map['manufacturer'] = Variable<String>(manufacturer);
     map['category'] = Variable<String>(category);
     map['ownership_status'] = Variable<String>(ownershipStatus);
+    map['quantity'] = Variable<int>(quantity);
     map['created_at'] = Variable<DateTime>(createdAt);
     return map;
   }
@@ -219,6 +245,7 @@ class Component extends DataClass implements Insertable<Component> {
       manufacturer: Value(manufacturer),
       category: Value(category),
       ownershipStatus: Value(ownershipStatus),
+      quantity: Value(quantity),
       createdAt: Value(createdAt),
     );
   }
@@ -234,6 +261,7 @@ class Component extends DataClass implements Insertable<Component> {
       manufacturer: serializer.fromJson<String>(json['manufacturer']),
       category: serializer.fromJson<String>(json['category']),
       ownershipStatus: serializer.fromJson<String>(json['ownershipStatus']),
+      quantity: serializer.fromJson<int>(json['quantity']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
     );
   }
@@ -246,6 +274,7 @@ class Component extends DataClass implements Insertable<Component> {
       'manufacturer': serializer.toJson<String>(manufacturer),
       'category': serializer.toJson<String>(category),
       'ownershipStatus': serializer.toJson<String>(ownershipStatus),
+      'quantity': serializer.toJson<int>(quantity),
       'createdAt': serializer.toJson<DateTime>(createdAt),
     };
   }
@@ -256,6 +285,7 @@ class Component extends DataClass implements Insertable<Component> {
     String? manufacturer,
     String? category,
     String? ownershipStatus,
+    int? quantity,
     DateTime? createdAt,
   }) => Component(
     id: id ?? this.id,
@@ -263,6 +293,7 @@ class Component extends DataClass implements Insertable<Component> {
     manufacturer: manufacturer ?? this.manufacturer,
     category: category ?? this.category,
     ownershipStatus: ownershipStatus ?? this.ownershipStatus,
+    quantity: quantity ?? this.quantity,
     createdAt: createdAt ?? this.createdAt,
   );
   Component copyWithCompanion(ComponentsCompanion data) {
@@ -276,6 +307,7 @@ class Component extends DataClass implements Insertable<Component> {
       ownershipStatus: data.ownershipStatus.present
           ? data.ownershipStatus.value
           : this.ownershipStatus,
+      quantity: data.quantity.present ? data.quantity.value : this.quantity,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
     );
   }
@@ -288,14 +320,22 @@ class Component extends DataClass implements Insertable<Component> {
           ..write('manufacturer: $manufacturer, ')
           ..write('category: $category, ')
           ..write('ownershipStatus: $ownershipStatus, ')
+          ..write('quantity: $quantity, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, name, manufacturer, category, ownershipStatus, createdAt);
+  int get hashCode => Object.hash(
+    id,
+    name,
+    manufacturer,
+    category,
+    ownershipStatus,
+    quantity,
+    createdAt,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -305,6 +345,7 @@ class Component extends DataClass implements Insertable<Component> {
           other.manufacturer == this.manufacturer &&
           other.category == this.category &&
           other.ownershipStatus == this.ownershipStatus &&
+          other.quantity == this.quantity &&
           other.createdAt == this.createdAt);
 }
 
@@ -314,6 +355,7 @@ class ComponentsCompanion extends UpdateCompanion<Component> {
   final Value<String> manufacturer;
   final Value<String> category;
   final Value<String> ownershipStatus;
+  final Value<int> quantity;
   final Value<DateTime> createdAt;
   const ComponentsCompanion({
     this.id = const Value.absent(),
@@ -321,6 +363,7 @@ class ComponentsCompanion extends UpdateCompanion<Component> {
     this.manufacturer = const Value.absent(),
     this.category = const Value.absent(),
     this.ownershipStatus = const Value.absent(),
+    this.quantity = const Value.absent(),
     this.createdAt = const Value.absent(),
   });
   ComponentsCompanion.insert({
@@ -329,6 +372,7 @@ class ComponentsCompanion extends UpdateCompanion<Component> {
     required String manufacturer,
     required String category,
     this.ownershipStatus = const Value.absent(),
+    this.quantity = const Value.absent(),
     this.createdAt = const Value.absent(),
   }) : name = Value(name),
        manufacturer = Value(manufacturer),
@@ -339,6 +383,7 @@ class ComponentsCompanion extends UpdateCompanion<Component> {
     Expression<String>? manufacturer,
     Expression<String>? category,
     Expression<String>? ownershipStatus,
+    Expression<int>? quantity,
     Expression<DateTime>? createdAt,
   }) {
     return RawValuesInsertable({
@@ -347,6 +392,7 @@ class ComponentsCompanion extends UpdateCompanion<Component> {
       if (manufacturer != null) 'manufacturer': manufacturer,
       if (category != null) 'category': category,
       if (ownershipStatus != null) 'ownership_status': ownershipStatus,
+      if (quantity != null) 'quantity': quantity,
       if (createdAt != null) 'created_at': createdAt,
     });
   }
@@ -357,6 +403,7 @@ class ComponentsCompanion extends UpdateCompanion<Component> {
     Value<String>? manufacturer,
     Value<String>? category,
     Value<String>? ownershipStatus,
+    Value<int>? quantity,
     Value<DateTime>? createdAt,
   }) {
     return ComponentsCompanion(
@@ -365,6 +412,7 @@ class ComponentsCompanion extends UpdateCompanion<Component> {
       manufacturer: manufacturer ?? this.manufacturer,
       category: category ?? this.category,
       ownershipStatus: ownershipStatus ?? this.ownershipStatus,
+      quantity: quantity ?? this.quantity,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -387,6 +435,9 @@ class ComponentsCompanion extends UpdateCompanion<Component> {
     if (ownershipStatus.present) {
       map['ownership_status'] = Variable<String>(ownershipStatus.value);
     }
+    if (quantity.present) {
+      map['quantity'] = Variable<int>(quantity.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -401,6 +452,7 @@ class ComponentsCompanion extends UpdateCompanion<Component> {
           ..write('manufacturer: $manufacturer, ')
           ..write('category: $category, ')
           ..write('ownershipStatus: $ownershipStatus, ')
+          ..write('quantity: $quantity, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
         .toString();
@@ -1065,8 +1117,26 @@ class $BuildComponentsTable extends BuildComponents
     requiredDuringInsert: false,
     defaultValue: currentDateAndTime,
   );
+  static const VerificationMeta _quantityMeta = const VerificationMeta(
+    'quantity',
+  );
   @override
-  List<GeneratedColumn> get $columns => [id, buildId, componentId, assignedAt];
+  late final GeneratedColumn<int> quantity = GeneratedColumn<int>(
+    'quantity',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    buildId,
+    componentId,
+    assignedAt,
+    quantity,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -1107,6 +1177,12 @@ class $BuildComponentsTable extends BuildComponents
         assignedAt.isAcceptableOrUnknown(data['assigned_at']!, _assignedAtMeta),
       );
     }
+    if (data.containsKey('quantity')) {
+      context.handle(
+        _quantityMeta,
+        quantity.isAcceptableOrUnknown(data['quantity']!, _quantityMeta),
+      );
+    }
     return context;
   }
 
@@ -1132,6 +1208,10 @@ class $BuildComponentsTable extends BuildComponents
         DriftSqlType.dateTime,
         data['${effectivePrefix}assigned_at'],
       )!,
+      quantity: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}quantity'],
+      )!,
     );
   }
 
@@ -1146,11 +1226,13 @@ class BuildComponent extends DataClass implements Insertable<BuildComponent> {
   final int buildId;
   final int componentId;
   final DateTime assignedAt;
+  final int quantity;
   const BuildComponent({
     required this.id,
     required this.buildId,
     required this.componentId,
     required this.assignedAt,
+    required this.quantity,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1159,6 +1241,7 @@ class BuildComponent extends DataClass implements Insertable<BuildComponent> {
     map['build_id'] = Variable<int>(buildId);
     map['component_id'] = Variable<int>(componentId);
     map['assigned_at'] = Variable<DateTime>(assignedAt);
+    map['quantity'] = Variable<int>(quantity);
     return map;
   }
 
@@ -1168,6 +1251,7 @@ class BuildComponent extends DataClass implements Insertable<BuildComponent> {
       buildId: Value(buildId),
       componentId: Value(componentId),
       assignedAt: Value(assignedAt),
+      quantity: Value(quantity),
     );
   }
 
@@ -1181,6 +1265,7 @@ class BuildComponent extends DataClass implements Insertable<BuildComponent> {
       buildId: serializer.fromJson<int>(json['buildId']),
       componentId: serializer.fromJson<int>(json['componentId']),
       assignedAt: serializer.fromJson<DateTime>(json['assignedAt']),
+      quantity: serializer.fromJson<int>(json['quantity']),
     );
   }
   @override
@@ -1191,6 +1276,7 @@ class BuildComponent extends DataClass implements Insertable<BuildComponent> {
       'buildId': serializer.toJson<int>(buildId),
       'componentId': serializer.toJson<int>(componentId),
       'assignedAt': serializer.toJson<DateTime>(assignedAt),
+      'quantity': serializer.toJson<int>(quantity),
     };
   }
 
@@ -1199,11 +1285,13 @@ class BuildComponent extends DataClass implements Insertable<BuildComponent> {
     int? buildId,
     int? componentId,
     DateTime? assignedAt,
+    int? quantity,
   }) => BuildComponent(
     id: id ?? this.id,
     buildId: buildId ?? this.buildId,
     componentId: componentId ?? this.componentId,
     assignedAt: assignedAt ?? this.assignedAt,
+    quantity: quantity ?? this.quantity,
   );
   BuildComponent copyWithCompanion(BuildComponentsCompanion data) {
     return BuildComponent(
@@ -1215,6 +1303,7 @@ class BuildComponent extends DataClass implements Insertable<BuildComponent> {
       assignedAt: data.assignedAt.present
           ? data.assignedAt.value
           : this.assignedAt,
+      quantity: data.quantity.present ? data.quantity.value : this.quantity,
     );
   }
 
@@ -1224,13 +1313,15 @@ class BuildComponent extends DataClass implements Insertable<BuildComponent> {
           ..write('id: $id, ')
           ..write('buildId: $buildId, ')
           ..write('componentId: $componentId, ')
-          ..write('assignedAt: $assignedAt')
+          ..write('assignedAt: $assignedAt, ')
+          ..write('quantity: $quantity')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, buildId, componentId, assignedAt);
+  int get hashCode =>
+      Object.hash(id, buildId, componentId, assignedAt, quantity);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1238,7 +1329,8 @@ class BuildComponent extends DataClass implements Insertable<BuildComponent> {
           other.id == this.id &&
           other.buildId == this.buildId &&
           other.componentId == this.componentId &&
-          other.assignedAt == this.assignedAt);
+          other.assignedAt == this.assignedAt &&
+          other.quantity == this.quantity);
 }
 
 class BuildComponentsCompanion extends UpdateCompanion<BuildComponent> {
@@ -1246,17 +1338,20 @@ class BuildComponentsCompanion extends UpdateCompanion<BuildComponent> {
   final Value<int> buildId;
   final Value<int> componentId;
   final Value<DateTime> assignedAt;
+  final Value<int> quantity;
   const BuildComponentsCompanion({
     this.id = const Value.absent(),
     this.buildId = const Value.absent(),
     this.componentId = const Value.absent(),
     this.assignedAt = const Value.absent(),
+    this.quantity = const Value.absent(),
   });
   BuildComponentsCompanion.insert({
     this.id = const Value.absent(),
     required int buildId,
     required int componentId,
     this.assignedAt = const Value.absent(),
+    this.quantity = const Value.absent(),
   }) : buildId = Value(buildId),
        componentId = Value(componentId);
   static Insertable<BuildComponent> custom({
@@ -1264,12 +1359,14 @@ class BuildComponentsCompanion extends UpdateCompanion<BuildComponent> {
     Expression<int>? buildId,
     Expression<int>? componentId,
     Expression<DateTime>? assignedAt,
+    Expression<int>? quantity,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (buildId != null) 'build_id': buildId,
       if (componentId != null) 'component_id': componentId,
       if (assignedAt != null) 'assigned_at': assignedAt,
+      if (quantity != null) 'quantity': quantity,
     });
   }
 
@@ -1278,12 +1375,14 @@ class BuildComponentsCompanion extends UpdateCompanion<BuildComponent> {
     Value<int>? buildId,
     Value<int>? componentId,
     Value<DateTime>? assignedAt,
+    Value<int>? quantity,
   }) {
     return BuildComponentsCompanion(
       id: id ?? this.id,
       buildId: buildId ?? this.buildId,
       componentId: componentId ?? this.componentId,
       assignedAt: assignedAt ?? this.assignedAt,
+      quantity: quantity ?? this.quantity,
     );
   }
 
@@ -1302,6 +1401,9 @@ class BuildComponentsCompanion extends UpdateCompanion<BuildComponent> {
     if (assignedAt.present) {
       map['assigned_at'] = Variable<DateTime>(assignedAt.value);
     }
+    if (quantity.present) {
+      map['quantity'] = Variable<int>(quantity.value);
+    }
     return map;
   }
 
@@ -1311,7 +1413,8 @@ class BuildComponentsCompanion extends UpdateCompanion<BuildComponent> {
           ..write('id: $id, ')
           ..write('buildId: $buildId, ')
           ..write('componentId: $componentId, ')
-          ..write('assignedAt: $assignedAt')
+          ..write('assignedAt: $assignedAt, ')
+          ..write('quantity: $quantity')
           ..write(')'))
         .toString();
   }
@@ -1391,6 +1494,39 @@ class $CompatibilityRulesTable extends CompatibilityRules
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _skipIfPresentMeta = const VerificationMeta(
+    'skipIfPresent',
+  );
+  @override
+  late final GeneratedColumn<String> skipIfPresent = GeneratedColumn<String>(
+    'skip_if_present',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _onlyWhenValueAMeta = const VerificationMeta(
+    'onlyWhenValueA',
+  );
+  @override
+  late final GeneratedColumn<String> onlyWhenValueA = GeneratedColumn<String>(
+    'only_when_value_a',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _requiredValueBMeta = const VerificationMeta(
+    'requiredValueB',
+  );
+  @override
+  late final GeneratedColumn<String> requiredValueB = GeneratedColumn<String>(
+    'required_value_b',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1399,6 +1535,9 @@ class $CompatibilityRulesTable extends CompatibilityRules
     specKeyA,
     specKeyB,
     operator,
+    skipIfPresent,
+    onlyWhenValueA,
+    requiredValueB,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1455,6 +1594,33 @@ class $CompatibilityRulesTable extends CompatibilityRules
     } else if (isInserting) {
       context.missing(_operatorMeta);
     }
+    if (data.containsKey('skip_if_present')) {
+      context.handle(
+        _skipIfPresentMeta,
+        skipIfPresent.isAcceptableOrUnknown(
+          data['skip_if_present']!,
+          _skipIfPresentMeta,
+        ),
+      );
+    }
+    if (data.containsKey('only_when_value_a')) {
+      context.handle(
+        _onlyWhenValueAMeta,
+        onlyWhenValueA.isAcceptableOrUnknown(
+          data['only_when_value_a']!,
+          _onlyWhenValueAMeta,
+        ),
+      );
+    }
+    if (data.containsKey('required_value_b')) {
+      context.handle(
+        _requiredValueBMeta,
+        requiredValueB.isAcceptableOrUnknown(
+          data['required_value_b']!,
+          _requiredValueBMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -1488,6 +1654,18 @@ class $CompatibilityRulesTable extends CompatibilityRules
         DriftSqlType.string,
         data['${effectivePrefix}operator'],
       )!,
+      skipIfPresent: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}skip_if_present'],
+      ),
+      onlyWhenValueA: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}only_when_value_a'],
+      ),
+      requiredValueB: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}required_value_b'],
+      ),
     );
   }
 
@@ -1505,6 +1683,9 @@ class CompatibilityRule extends DataClass
   final String specKeyA;
   final String specKeyB;
   final String operator;
+  final String? skipIfPresent;
+  final String? onlyWhenValueA;
+  final String? requiredValueB;
   const CompatibilityRule({
     required this.id,
     required this.categoryA,
@@ -1512,6 +1693,9 @@ class CompatibilityRule extends DataClass
     required this.specKeyA,
     required this.specKeyB,
     required this.operator,
+    this.skipIfPresent,
+    this.onlyWhenValueA,
+    this.requiredValueB,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1522,6 +1706,15 @@ class CompatibilityRule extends DataClass
     map['spec_key_a'] = Variable<String>(specKeyA);
     map['spec_key_b'] = Variable<String>(specKeyB);
     map['operator'] = Variable<String>(operator);
+    if (!nullToAbsent || skipIfPresent != null) {
+      map['skip_if_present'] = Variable<String>(skipIfPresent);
+    }
+    if (!nullToAbsent || onlyWhenValueA != null) {
+      map['only_when_value_a'] = Variable<String>(onlyWhenValueA);
+    }
+    if (!nullToAbsent || requiredValueB != null) {
+      map['required_value_b'] = Variable<String>(requiredValueB);
+    }
     return map;
   }
 
@@ -1533,6 +1726,15 @@ class CompatibilityRule extends DataClass
       specKeyA: Value(specKeyA),
       specKeyB: Value(specKeyB),
       operator: Value(operator),
+      skipIfPresent: skipIfPresent == null && nullToAbsent
+          ? const Value.absent()
+          : Value(skipIfPresent),
+      onlyWhenValueA: onlyWhenValueA == null && nullToAbsent
+          ? const Value.absent()
+          : Value(onlyWhenValueA),
+      requiredValueB: requiredValueB == null && nullToAbsent
+          ? const Value.absent()
+          : Value(requiredValueB),
     );
   }
 
@@ -1548,6 +1750,9 @@ class CompatibilityRule extends DataClass
       specKeyA: serializer.fromJson<String>(json['specKeyA']),
       specKeyB: serializer.fromJson<String>(json['specKeyB']),
       operator: serializer.fromJson<String>(json['operator']),
+      skipIfPresent: serializer.fromJson<String?>(json['skipIfPresent']),
+      onlyWhenValueA: serializer.fromJson<String?>(json['onlyWhenValueA']),
+      requiredValueB: serializer.fromJson<String?>(json['requiredValueB']),
     );
   }
   @override
@@ -1560,6 +1765,9 @@ class CompatibilityRule extends DataClass
       'specKeyA': serializer.toJson<String>(specKeyA),
       'specKeyB': serializer.toJson<String>(specKeyB),
       'operator': serializer.toJson<String>(operator),
+      'skipIfPresent': serializer.toJson<String?>(skipIfPresent),
+      'onlyWhenValueA': serializer.toJson<String?>(onlyWhenValueA),
+      'requiredValueB': serializer.toJson<String?>(requiredValueB),
     };
   }
 
@@ -1570,6 +1778,9 @@ class CompatibilityRule extends DataClass
     String? specKeyA,
     String? specKeyB,
     String? operator,
+    Value<String?> skipIfPresent = const Value.absent(),
+    Value<String?> onlyWhenValueA = const Value.absent(),
+    Value<String?> requiredValueB = const Value.absent(),
   }) => CompatibilityRule(
     id: id ?? this.id,
     categoryA: categoryA ?? this.categoryA,
@@ -1577,6 +1788,15 @@ class CompatibilityRule extends DataClass
     specKeyA: specKeyA ?? this.specKeyA,
     specKeyB: specKeyB ?? this.specKeyB,
     operator: operator ?? this.operator,
+    skipIfPresent: skipIfPresent.present
+        ? skipIfPresent.value
+        : this.skipIfPresent,
+    onlyWhenValueA: onlyWhenValueA.present
+        ? onlyWhenValueA.value
+        : this.onlyWhenValueA,
+    requiredValueB: requiredValueB.present
+        ? requiredValueB.value
+        : this.requiredValueB,
   );
   CompatibilityRule copyWithCompanion(CompatibilityRulesCompanion data) {
     return CompatibilityRule(
@@ -1586,6 +1806,15 @@ class CompatibilityRule extends DataClass
       specKeyA: data.specKeyA.present ? data.specKeyA.value : this.specKeyA,
       specKeyB: data.specKeyB.present ? data.specKeyB.value : this.specKeyB,
       operator: data.operator.present ? data.operator.value : this.operator,
+      skipIfPresent: data.skipIfPresent.present
+          ? data.skipIfPresent.value
+          : this.skipIfPresent,
+      onlyWhenValueA: data.onlyWhenValueA.present
+          ? data.onlyWhenValueA.value
+          : this.onlyWhenValueA,
+      requiredValueB: data.requiredValueB.present
+          ? data.requiredValueB.value
+          : this.requiredValueB,
     );
   }
 
@@ -1597,14 +1826,26 @@ class CompatibilityRule extends DataClass
           ..write('categoryB: $categoryB, ')
           ..write('specKeyA: $specKeyA, ')
           ..write('specKeyB: $specKeyB, ')
-          ..write('operator: $operator')
+          ..write('operator: $operator, ')
+          ..write('skipIfPresent: $skipIfPresent, ')
+          ..write('onlyWhenValueA: $onlyWhenValueA, ')
+          ..write('requiredValueB: $requiredValueB')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, categoryA, categoryB, specKeyA, specKeyB, operator);
+  int get hashCode => Object.hash(
+    id,
+    categoryA,
+    categoryB,
+    specKeyA,
+    specKeyB,
+    operator,
+    skipIfPresent,
+    onlyWhenValueA,
+    requiredValueB,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1614,7 +1855,10 @@ class CompatibilityRule extends DataClass
           other.categoryB == this.categoryB &&
           other.specKeyA == this.specKeyA &&
           other.specKeyB == this.specKeyB &&
-          other.operator == this.operator);
+          other.operator == this.operator &&
+          other.skipIfPresent == this.skipIfPresent &&
+          other.onlyWhenValueA == this.onlyWhenValueA &&
+          other.requiredValueB == this.requiredValueB);
 }
 
 class CompatibilityRulesCompanion extends UpdateCompanion<CompatibilityRule> {
@@ -1624,6 +1868,9 @@ class CompatibilityRulesCompanion extends UpdateCompanion<CompatibilityRule> {
   final Value<String> specKeyA;
   final Value<String> specKeyB;
   final Value<String> operator;
+  final Value<String?> skipIfPresent;
+  final Value<String?> onlyWhenValueA;
+  final Value<String?> requiredValueB;
   const CompatibilityRulesCompanion({
     this.id = const Value.absent(),
     this.categoryA = const Value.absent(),
@@ -1631,6 +1878,9 @@ class CompatibilityRulesCompanion extends UpdateCompanion<CompatibilityRule> {
     this.specKeyA = const Value.absent(),
     this.specKeyB = const Value.absent(),
     this.operator = const Value.absent(),
+    this.skipIfPresent = const Value.absent(),
+    this.onlyWhenValueA = const Value.absent(),
+    this.requiredValueB = const Value.absent(),
   });
   CompatibilityRulesCompanion.insert({
     this.id = const Value.absent(),
@@ -1639,6 +1889,9 @@ class CompatibilityRulesCompanion extends UpdateCompanion<CompatibilityRule> {
     required String specKeyA,
     required String specKeyB,
     required String operator,
+    this.skipIfPresent = const Value.absent(),
+    this.onlyWhenValueA = const Value.absent(),
+    this.requiredValueB = const Value.absent(),
   }) : categoryA = Value(categoryA),
        categoryB = Value(categoryB),
        specKeyA = Value(specKeyA),
@@ -1651,6 +1904,9 @@ class CompatibilityRulesCompanion extends UpdateCompanion<CompatibilityRule> {
     Expression<String>? specKeyA,
     Expression<String>? specKeyB,
     Expression<String>? operator,
+    Expression<String>? skipIfPresent,
+    Expression<String>? onlyWhenValueA,
+    Expression<String>? requiredValueB,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1659,6 +1915,9 @@ class CompatibilityRulesCompanion extends UpdateCompanion<CompatibilityRule> {
       if (specKeyA != null) 'spec_key_a': specKeyA,
       if (specKeyB != null) 'spec_key_b': specKeyB,
       if (operator != null) 'operator': operator,
+      if (skipIfPresent != null) 'skip_if_present': skipIfPresent,
+      if (onlyWhenValueA != null) 'only_when_value_a': onlyWhenValueA,
+      if (requiredValueB != null) 'required_value_b': requiredValueB,
     });
   }
 
@@ -1669,6 +1928,9 @@ class CompatibilityRulesCompanion extends UpdateCompanion<CompatibilityRule> {
     Value<String>? specKeyA,
     Value<String>? specKeyB,
     Value<String>? operator,
+    Value<String?>? skipIfPresent,
+    Value<String?>? onlyWhenValueA,
+    Value<String?>? requiredValueB,
   }) {
     return CompatibilityRulesCompanion(
       id: id ?? this.id,
@@ -1677,6 +1939,9 @@ class CompatibilityRulesCompanion extends UpdateCompanion<CompatibilityRule> {
       specKeyA: specKeyA ?? this.specKeyA,
       specKeyB: specKeyB ?? this.specKeyB,
       operator: operator ?? this.operator,
+      skipIfPresent: skipIfPresent ?? this.skipIfPresent,
+      onlyWhenValueA: onlyWhenValueA ?? this.onlyWhenValueA,
+      requiredValueB: requiredValueB ?? this.requiredValueB,
     );
   }
 
@@ -1701,6 +1966,15 @@ class CompatibilityRulesCompanion extends UpdateCompanion<CompatibilityRule> {
     if (operator.present) {
       map['operator'] = Variable<String>(operator.value);
     }
+    if (skipIfPresent.present) {
+      map['skip_if_present'] = Variable<String>(skipIfPresent.value);
+    }
+    if (onlyWhenValueA.present) {
+      map['only_when_value_a'] = Variable<String>(onlyWhenValueA.value);
+    }
+    if (requiredValueB.present) {
+      map['required_value_b'] = Variable<String>(requiredValueB.value);
+    }
     return map;
   }
 
@@ -1712,7 +1986,262 @@ class CompatibilityRulesCompanion extends UpdateCompanion<CompatibilityRule> {
           ..write('categoryB: $categoryB, ')
           ..write('specKeyA: $specKeyA, ')
           ..write('specKeyB: $specKeyB, ')
-          ..write('operator: $operator')
+          ..write('operator: $operator, ')
+          ..write('skipIfPresent: $skipIfPresent, ')
+          ..write('onlyWhenValueA: $onlyWhenValueA, ')
+          ..write('requiredValueB: $requiredValueB')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SpecOptionsTable extends SpecOptions
+    with TableInfo<$SpecOptionsTable, SpecOption> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SpecOptionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _fieldIdMeta = const VerificationMeta(
+    'fieldId',
+  );
+  @override
+  late final GeneratedColumn<String> fieldId = GeneratedColumn<String>(
+    'field_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _valueMeta = const VerificationMeta('value');
+  @override
+  late final GeneratedColumn<String> value = GeneratedColumn<String>(
+    'value',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, fieldId, value];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'spec_options';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SpecOption> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('field_id')) {
+      context.handle(
+        _fieldIdMeta,
+        fieldId.isAcceptableOrUnknown(data['field_id']!, _fieldIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_fieldIdMeta);
+    }
+    if (data.containsKey('value')) {
+      context.handle(
+        _valueMeta,
+        value.isAcceptableOrUnknown(data['value']!, _valueMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_valueMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {fieldId, value},
+  ];
+  @override
+  SpecOption map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SpecOption(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      fieldId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}field_id'],
+      )!,
+      value: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}value'],
+      )!,
+    );
+  }
+
+  @override
+  $SpecOptionsTable createAlias(String alias) {
+    return $SpecOptionsTable(attachedDatabase, alias);
+  }
+}
+
+class SpecOption extends DataClass implements Insertable<SpecOption> {
+  final int id;
+  final String fieldId;
+  final String value;
+  const SpecOption({
+    required this.id,
+    required this.fieldId,
+    required this.value,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['field_id'] = Variable<String>(fieldId);
+    map['value'] = Variable<String>(value);
+    return map;
+  }
+
+  SpecOptionsCompanion toCompanion(bool nullToAbsent) {
+    return SpecOptionsCompanion(
+      id: Value(id),
+      fieldId: Value(fieldId),
+      value: Value(value),
+    );
+  }
+
+  factory SpecOption.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SpecOption(
+      id: serializer.fromJson<int>(json['id']),
+      fieldId: serializer.fromJson<String>(json['fieldId']),
+      value: serializer.fromJson<String>(json['value']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'fieldId': serializer.toJson<String>(fieldId),
+      'value': serializer.toJson<String>(value),
+    };
+  }
+
+  SpecOption copyWith({int? id, String? fieldId, String? value}) => SpecOption(
+    id: id ?? this.id,
+    fieldId: fieldId ?? this.fieldId,
+    value: value ?? this.value,
+  );
+  SpecOption copyWithCompanion(SpecOptionsCompanion data) {
+    return SpecOption(
+      id: data.id.present ? data.id.value : this.id,
+      fieldId: data.fieldId.present ? data.fieldId.value : this.fieldId,
+      value: data.value.present ? data.value.value : this.value,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SpecOption(')
+          ..write('id: $id, ')
+          ..write('fieldId: $fieldId, ')
+          ..write('value: $value')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, fieldId, value);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SpecOption &&
+          other.id == this.id &&
+          other.fieldId == this.fieldId &&
+          other.value == this.value);
+}
+
+class SpecOptionsCompanion extends UpdateCompanion<SpecOption> {
+  final Value<int> id;
+  final Value<String> fieldId;
+  final Value<String> value;
+  const SpecOptionsCompanion({
+    this.id = const Value.absent(),
+    this.fieldId = const Value.absent(),
+    this.value = const Value.absent(),
+  });
+  SpecOptionsCompanion.insert({
+    this.id = const Value.absent(),
+    required String fieldId,
+    required String value,
+  }) : fieldId = Value(fieldId),
+       value = Value(value);
+  static Insertable<SpecOption> custom({
+    Expression<int>? id,
+    Expression<String>? fieldId,
+    Expression<String>? value,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (fieldId != null) 'field_id': fieldId,
+      if (value != null) 'value': value,
+    });
+  }
+
+  SpecOptionsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? fieldId,
+    Value<String>? value,
+  }) {
+    return SpecOptionsCompanion(
+      id: id ?? this.id,
+      fieldId: fieldId ?? this.fieldId,
+      value: value ?? this.value,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (fieldId.present) {
+      map['field_id'] = Variable<String>(fieldId.value);
+    }
+    if (value.present) {
+      map['value'] = Variable<String>(value.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SpecOptionsCompanion(')
+          ..write('id: $id, ')
+          ..write('fieldId: $fieldId, ')
+          ..write('value: $value')
           ..write(')'))
         .toString();
   }
@@ -1729,6 +2258,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final $CompatibilityRulesTable compatibilityRules =
       $CompatibilityRulesTable(this);
+  late final $SpecOptionsTable specOptions = $SpecOptionsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -1739,6 +2269,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     builds,
     buildComponents,
     compatibilityRules,
+    specOptions,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -1773,6 +2304,7 @@ typedef $$ComponentsTableCreateCompanionBuilder =
       required String manufacturer,
       required String category,
       Value<String> ownershipStatus,
+      Value<int> quantity,
       Value<DateTime> createdAt,
     });
 typedef $$ComponentsTableUpdateCompanionBuilder =
@@ -1782,6 +2314,7 @@ typedef $$ComponentsTableUpdateCompanionBuilder =
       Value<String> manufacturer,
       Value<String> category,
       Value<String> ownershipStatus,
+      Value<int> quantity,
       Value<DateTime> createdAt,
     });
 
@@ -1859,6 +2392,11 @@ class $$ComponentsTableFilterComposer
 
   ColumnFilters<String> get ownershipStatus => $composableBuilder(
     column: $table.ownershipStatus,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get quantity => $composableBuilder(
+    column: $table.quantity,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -1952,6 +2490,11 @@ class $$ComponentsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get quantity => $composableBuilder(
+    column: $table.quantity,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -1985,6 +2528,9 @@ class $$ComponentsTableAnnotationComposer
     column: $table.ownershipStatus,
     builder: (column) => column,
   );
+
+  GeneratedColumn<int> get quantity =>
+      $composableBuilder(column: $table.quantity, builder: (column) => column);
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
@@ -2076,6 +2622,7 @@ class $$ComponentsTableTableManager
                 Value<String> manufacturer = const Value.absent(),
                 Value<String> category = const Value.absent(),
                 Value<String> ownershipStatus = const Value.absent(),
+                Value<int> quantity = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
               }) => ComponentsCompanion(
                 id: id,
@@ -2083,6 +2630,7 @@ class $$ComponentsTableTableManager
                 manufacturer: manufacturer,
                 category: category,
                 ownershipStatus: ownershipStatus,
+                quantity: quantity,
                 createdAt: createdAt,
               ),
           createCompanionCallback:
@@ -2092,6 +2640,7 @@ class $$ComponentsTableTableManager
                 required String manufacturer,
                 required String category,
                 Value<String> ownershipStatus = const Value.absent(),
+                Value<int> quantity = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
               }) => ComponentsCompanion.insert(
                 id: id,
@@ -2099,6 +2648,7 @@ class $$ComponentsTableTableManager
                 manufacturer: manufacturer,
                 category: category,
                 ownershipStatus: ownershipStatus,
+                quantity: quantity,
                 createdAt: createdAt,
               ),
           withReferenceMapper: (p0) => p0
@@ -2771,6 +3321,7 @@ typedef $$BuildComponentsTableCreateCompanionBuilder =
       required int buildId,
       required int componentId,
       Value<DateTime> assignedAt,
+      Value<int> quantity,
     });
 typedef $$BuildComponentsTableUpdateCompanionBuilder =
     BuildComponentsCompanion Function({
@@ -2778,6 +3329,7 @@ typedef $$BuildComponentsTableUpdateCompanionBuilder =
       Value<int> buildId,
       Value<int> componentId,
       Value<DateTime> assignedAt,
+      Value<int> quantity,
     });
 
 final class $$BuildComponentsTableReferences
@@ -2840,6 +3392,11 @@ class $$BuildComponentsTableFilterComposer
 
   ColumnFilters<DateTime> get assignedAt => $composableBuilder(
     column: $table.assignedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get quantity => $composableBuilder(
+    column: $table.quantity,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -2909,6 +3466,11 @@ class $$BuildComponentsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get quantity => $composableBuilder(
+    column: $table.quantity,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$BuildsTableOrderingComposer get buildId {
     final $$BuildsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -2972,6 +3534,9 @@ class $$BuildComponentsTableAnnotationComposer
     column: $table.assignedAt,
     builder: (column) => column,
   );
+
+  GeneratedColumn<int> get quantity =>
+      $composableBuilder(column: $table.quantity, builder: (column) => column);
 
   $$BuildsTableAnnotationComposer get buildId {
     final $$BuildsTableAnnotationComposer composer = $composerBuilder(
@@ -3054,11 +3619,13 @@ class $$BuildComponentsTableTableManager
                 Value<int> buildId = const Value.absent(),
                 Value<int> componentId = const Value.absent(),
                 Value<DateTime> assignedAt = const Value.absent(),
+                Value<int> quantity = const Value.absent(),
               }) => BuildComponentsCompanion(
                 id: id,
                 buildId: buildId,
                 componentId: componentId,
                 assignedAt: assignedAt,
+                quantity: quantity,
               ),
           createCompanionCallback:
               ({
@@ -3066,11 +3633,13 @@ class $$BuildComponentsTableTableManager
                 required int buildId,
                 required int componentId,
                 Value<DateTime> assignedAt = const Value.absent(),
+                Value<int> quantity = const Value.absent(),
               }) => BuildComponentsCompanion.insert(
                 id: id,
                 buildId: buildId,
                 componentId: componentId,
                 assignedAt: assignedAt,
+                quantity: quantity,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -3164,6 +3733,9 @@ typedef $$CompatibilityRulesTableCreateCompanionBuilder =
       required String specKeyA,
       required String specKeyB,
       required String operator,
+      Value<String?> skipIfPresent,
+      Value<String?> onlyWhenValueA,
+      Value<String?> requiredValueB,
     });
 typedef $$CompatibilityRulesTableUpdateCompanionBuilder =
     CompatibilityRulesCompanion Function({
@@ -3173,6 +3745,9 @@ typedef $$CompatibilityRulesTableUpdateCompanionBuilder =
       Value<String> specKeyA,
       Value<String> specKeyB,
       Value<String> operator,
+      Value<String?> skipIfPresent,
+      Value<String?> onlyWhenValueA,
+      Value<String?> requiredValueB,
     });
 
 class $$CompatibilityRulesTableFilterComposer
@@ -3211,6 +3786,21 @@ class $$CompatibilityRulesTableFilterComposer
 
   ColumnFilters<String> get operator => $composableBuilder(
     column: $table.operator,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get skipIfPresent => $composableBuilder(
+    column: $table.skipIfPresent,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get onlyWhenValueA => $composableBuilder(
+    column: $table.onlyWhenValueA,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get requiredValueB => $composableBuilder(
+    column: $table.requiredValueB,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -3253,6 +3843,21 @@ class $$CompatibilityRulesTableOrderingComposer
     column: $table.operator,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get skipIfPresent => $composableBuilder(
+    column: $table.skipIfPresent,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get onlyWhenValueA => $composableBuilder(
+    column: $table.onlyWhenValueA,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get requiredValueB => $composableBuilder(
+    column: $table.requiredValueB,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$CompatibilityRulesTableAnnotationComposer
@@ -3281,6 +3886,21 @@ class $$CompatibilityRulesTableAnnotationComposer
 
   GeneratedColumn<String> get operator =>
       $composableBuilder(column: $table.operator, builder: (column) => column);
+
+  GeneratedColumn<String> get skipIfPresent => $composableBuilder(
+    column: $table.skipIfPresent,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get onlyWhenValueA => $composableBuilder(
+    column: $table.onlyWhenValueA,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get requiredValueB => $composableBuilder(
+    column: $table.requiredValueB,
+    builder: (column) => column,
+  );
 }
 
 class $$CompatibilityRulesTableTableManager
@@ -3329,6 +3949,9 @@ class $$CompatibilityRulesTableTableManager
                 Value<String> specKeyA = const Value.absent(),
                 Value<String> specKeyB = const Value.absent(),
                 Value<String> operator = const Value.absent(),
+                Value<String?> skipIfPresent = const Value.absent(),
+                Value<String?> onlyWhenValueA = const Value.absent(),
+                Value<String?> requiredValueB = const Value.absent(),
               }) => CompatibilityRulesCompanion(
                 id: id,
                 categoryA: categoryA,
@@ -3336,6 +3959,9 @@ class $$CompatibilityRulesTableTableManager
                 specKeyA: specKeyA,
                 specKeyB: specKeyB,
                 operator: operator,
+                skipIfPresent: skipIfPresent,
+                onlyWhenValueA: onlyWhenValueA,
+                requiredValueB: requiredValueB,
               ),
           createCompanionCallback:
               ({
@@ -3345,6 +3971,9 @@ class $$CompatibilityRulesTableTableManager
                 required String specKeyA,
                 required String specKeyB,
                 required String operator,
+                Value<String?> skipIfPresent = const Value.absent(),
+                Value<String?> onlyWhenValueA = const Value.absent(),
+                Value<String?> requiredValueB = const Value.absent(),
               }) => CompatibilityRulesCompanion.insert(
                 id: id,
                 categoryA: categoryA,
@@ -3352,6 +3981,9 @@ class $$CompatibilityRulesTableTableManager
                 specKeyA: specKeyA,
                 specKeyB: specKeyB,
                 operator: operator,
+                skipIfPresent: skipIfPresent,
+                onlyWhenValueA: onlyWhenValueA,
+                requiredValueB: requiredValueB,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -3393,6 +4025,168 @@ typedef $$CompatibilityRulesTableProcessedTableManager =
       CompatibilityRule,
       PrefetchHooks Function()
     >;
+typedef $$SpecOptionsTableCreateCompanionBuilder =
+    SpecOptionsCompanion Function({
+      Value<int> id,
+      required String fieldId,
+      required String value,
+    });
+typedef $$SpecOptionsTableUpdateCompanionBuilder =
+    SpecOptionsCompanion Function({
+      Value<int> id,
+      Value<String> fieldId,
+      Value<String> value,
+    });
+
+class $$SpecOptionsTableFilterComposer
+    extends Composer<_$AppDatabase, $SpecOptionsTable> {
+  $$SpecOptionsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get fieldId => $composableBuilder(
+    column: $table.fieldId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get value => $composableBuilder(
+    column: $table.value,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$SpecOptionsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SpecOptionsTable> {
+  $$SpecOptionsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get fieldId => $composableBuilder(
+    column: $table.fieldId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get value => $composableBuilder(
+    column: $table.value,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SpecOptionsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SpecOptionsTable> {
+  $$SpecOptionsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get fieldId =>
+      $composableBuilder(column: $table.fieldId, builder: (column) => column);
+
+  GeneratedColumn<String> get value =>
+      $composableBuilder(column: $table.value, builder: (column) => column);
+}
+
+class $$SpecOptionsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SpecOptionsTable,
+          SpecOption,
+          $$SpecOptionsTableFilterComposer,
+          $$SpecOptionsTableOrderingComposer,
+          $$SpecOptionsTableAnnotationComposer,
+          $$SpecOptionsTableCreateCompanionBuilder,
+          $$SpecOptionsTableUpdateCompanionBuilder,
+          (
+            SpecOption,
+            BaseReferences<_$AppDatabase, $SpecOptionsTable, SpecOption>,
+          ),
+          SpecOption,
+          PrefetchHooks Function()
+        > {
+  $$SpecOptionsTableTableManager(_$AppDatabase db, $SpecOptionsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SpecOptionsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SpecOptionsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SpecOptionsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> fieldId = const Value.absent(),
+                Value<String> value = const Value.absent(),
+              }) =>
+                  SpecOptionsCompanion(id: id, fieldId: fieldId, value: value),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String fieldId,
+                required String value,
+              }) => SpecOptionsCompanion.insert(
+                id: id,
+                fieldId: fieldId,
+                value: value,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SpecOptionsTable, SpecOption>(table),
+                  BaseReferences<_$AppDatabase, $SpecOptionsTable, SpecOption>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$SpecOptionsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SpecOptionsTable,
+      SpecOption,
+      $$SpecOptionsTableFilterComposer,
+      $$SpecOptionsTableOrderingComposer,
+      $$SpecOptionsTableAnnotationComposer,
+      $$SpecOptionsTableCreateCompanionBuilder,
+      $$SpecOptionsTableUpdateCompanionBuilder,
+      (
+        SpecOption,
+        BaseReferences<_$AppDatabase, $SpecOptionsTable, SpecOption>,
+      ),
+      SpecOption,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -3407,4 +4201,6 @@ class $AppDatabaseManager {
       $$BuildComponentsTableTableManager(_db, _db.buildComponents);
   $$CompatibilityRulesTableTableManager get compatibilityRules =>
       $$CompatibilityRulesTableTableManager(_db, _db.compatibilityRules);
+  $$SpecOptionsTableTableManager get specOptions =>
+      $$SpecOptionsTableTableManager(_db, _db.specOptions);
 }

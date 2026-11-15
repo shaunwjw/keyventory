@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers.dart';
 import '../../data/app_database.dart';
+import '../../domain/build_report.dart';
+import 'compare_builds_screen.dart';
 
 const List<String> buildStatuses = ['planned', 'in-progress', 'completed'];
 
@@ -10,36 +12,60 @@ class BuildsListScreen extends ConsumerWidget {
 
   Future<void> _showNewBuildDialog(BuildContext context, WidgetRef ref) async {
     final controller = TextEditingController();
-    final name = await showDialog<String>(
+    var status = 'planned';
+
+    final result = await showDialog<(String, String)>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('New Build'),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(labelText: 'Build name'),
-          autofocus: true,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('New Build'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: controller,
+                autofocus: true,
+                decoration: const InputDecoration(labelText: 'Build name'),
+              ),
+              const SizedBox(height: 16),
+              DropdownButtonFormField<String>(
+                initialValue: status,
+                decoration: const InputDecoration(labelText: 'Status'),
+                items: [
+                  for (final s in buildStatuses)
+                    DropdownMenuItem(value: s, child: Text(s)),
+                ],
+                onChanged: (value) {
+                  if (value != null) setDialogState(() => status = value);
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () =>
+                  Navigator.pop(context, (controller.text.trim(), status)),
+              child: const Text('Create'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, controller.text.trim()),
-            child: const Text('Create'),
-          ),
-        ],
       ),
     );
 
-    if (name != null && name.isNotEmpty) {
-      await ref.read(databaseProvider).createBuild(name: name);
+    if (result != null && result.$1.isNotEmpty) {
+      await ref
+          .read(databaseProvider)
+          .createBuild(name: result.$1, status: result.$2);
     }
   }
 
   void _openBuild(WidgetRef ref, int buildId) {
     ref.read(selectedBuildIdProvider.notifier).state = buildId;
-    ref.read(currentTabProvider.notifier).state = 1; // Build Details tab
+    ref.read(currentTabProvider.notifier).state = 1; // build details tab
   }
 
   @override
@@ -50,6 +76,14 @@ class BuildsListScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('My Builds'),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.compare_arrows),
+            tooltip: 'Compare builds',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const CompareBuildsScreen()),
+            ),
+          ),
           IconButton(
             icon: const Icon(Icons.add),
             onPressed: () => _showNewBuildDialog(context, ref),
@@ -62,7 +96,7 @@ class BuildsListScreen extends ConsumerWidget {
         data: (builds) {
           if (builds.isEmpty) {
             return const Center(
-              child: Text('No builds yet — tap + to start one.'),
+              child: Text('No builds yet, tap + to start one.'),
             );
           }
 
@@ -85,31 +119,82 @@ class BuildsListScreen extends ConsumerWidget {
                     ),
                   ),
                   for (final build in grouped[status]!)
-                    Card(
-                      margin: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 4,
-                      ),
-                      child: ListTile(
-                        title: Text(build.name),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Chip(label: Text(build.status)),
-                            IconButton(
-                              icon: const Icon(Icons.delete_outline),
-                              onPressed: () =>
-                                  _confirmDeleteBuild(context, ref, build),
-                            ),
-                          ],
-                        ),
-                        onTap: () => _openBuild(ref, build.id),
-                      ),
+                    _BuildCard(
+                      item: build,
+                      onTap: () => _openBuild(ref, build.id),
+                      onDelete: () => _confirmDeleteBuild(context, ref, build),
                     ),
                 ],
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+class _BuildCard extends ConsumerWidget {
+  final Build item;
+  final VoidCallback onTap;
+  final VoidCallback onDelete;
+
+  const _BuildCard({
+    required this.item,
+    required this.onTap,
+    required this.onDelete,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final reportAsync = ref.watch(buildReportProvider(item.id));
+
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      item.name,
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  Chip(label: Text(item.status)),
+                  IconButton(
+                    icon: const Icon(Icons.delete_outline),
+                    onPressed: onDelete,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              reportAsync.when(
+                loading: () => const LinearProgressIndicator(),
+                error: (e, st) => Text('Error: $e'),
+                data: (report) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    LinearProgressIndicator(value: report.progress),
+                    const SizedBox(height: 6),
+                    Text(
+                      '${report.filledSlots}/${requiredSlots.length} slots | ${report.issuesText}',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: report.conflicts > 0
+                            ? Colors.red
+                            : (report.toCheck > 0 ? Colors.blue : null),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
