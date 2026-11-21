@@ -26,7 +26,7 @@ void main() {
     );
 
     expect(report.filledSlots, 2);
-    expect(report.progress, closeTo(2 / 7, 0.0001));
+    expect(report.progress, closeTo(2 / requiredSlots.length, 0.0001));
   });
 
   test('a bad pair counts as one conflict even though both parts are flagged', () {

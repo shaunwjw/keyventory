@@ -5,11 +5,14 @@ import '../../data/app_database.dart';
 import '../../domain/component_categories.dart';
 import '../../domain/spec_field_config.dart';
 
-// stands in for the "Others" menu entry. it is never saved as a value
+// stands in for the "Others" menu entry, never saved as a value
 const _othersToken = '__others__';
 
+// stands in for the "New category" menu entry, never saved
+const _newCategoryToken = '__new_category__';
+
 class ComponentFormScreen extends ConsumerStatefulWidget {
-  final Component? existing; // null = adding a new component
+  final Component? existing; // null means adding a new component
   final List<ComponentSpec> existingSpecs;
   final int usedUnits; // units already assigned to builds
 
@@ -30,12 +33,21 @@ class _ComponentFormScreenState extends ConsumerState<ComponentFormScreen> {
   late final TextEditingController _nameController;
   late final TextEditingController _manufacturerController;
   late final TextEditingController _quantityController;
+  late final TextEditingController _notesController;
+  // bumped to rebuild the category dropdown after the new category dialog
+  int _categoryRevision = 0;
+  late final TextEditingController _kitNameController;
   String? _selectedCategory;
+
+  // declaring a kit, only offered for a case that isnt in a kit yet
+  bool _isKit = false;
+  final Set<String> _kitIncludes = {};
 
   // each spec field keeps its value in one of these, by field type
   final Map<String, TextEditingController> _textControllers = {};
   final Map<String, String?> _singleValues = {};
-  // bumped to rebuild a dropdown after the "Others" dialog closes
+  final Map<String, Set<String>> _multiValues = {};
+  // bumped to rebuild a dropdown after the others dialog closes
   final Map<String, int> _fieldRevision = {};
 
   // what the form looked like when it opened, to tell if anything changed
@@ -45,10 +57,16 @@ class _ComponentFormScreenState extends ConsumerState<ComponentFormScreen> {
   void initState() {
     super.initState();
     _nameController = TextEditingController(text: widget.existing?.name ?? '');
-    _manufacturerController =
-        TextEditingController(text: widget.existing?.manufacturer ?? '');
-    _quantityController =
-        TextEditingController(text: '${widget.existing?.quantity ?? 1}');
+    _manufacturerController = TextEditingController(
+      text: widget.existing?.manufacturer ?? '',
+    );
+    _quantityController = TextEditingController(
+      text: '${widget.existing?.quantity ?? 1}',
+    );
+    _kitNameController = TextEditingController();
+    _notesController = TextEditingController(
+      text: _existingValue('notes') ?? '',
+    );
     _selectedCategory = widget.existing?.category;
     if (_selectedCategory != null) {
       _loadSpecsFor(_selectedCategory!);
@@ -63,9 +81,25 @@ class _ComponentFormScreenState extends ConsumerState<ComponentFormScreen> {
     return null;
   }
 
+  // a case that already has a kit just uses the normal kit dropdown
+  bool get _alreadyInKit => (_existingValue(kitKey) ?? '').isNotEmpty;
+  // a category the user made, its only extra field is notes
+  bool get _isCustom =>
+      _selectedCategory != null && isCustomCategory(_selectedCategory!);
+
+  // true when any field of the category offers the bundle options
+  bool _usesBundleOptions(String category) {
+    for (final key in categorySpecFields[category] ?? const <String>[]) {
+      final options = configFor(category, key).options;
+      if (options.any(bundleOptions.contains)) return true;
+    }
+    return false;
+  }
+
   void _loadSpecsFor(String category) {
     _textControllers.clear();
     _singleValues.clear();
+    _multiValues.clear();
 
     for (final key in categorySpecFields[category] ?? const <String>[]) {
       final existing = _existingValue(key);
@@ -73,19 +107,27 @@ class _ComponentFormScreenState extends ConsumerState<ComponentFormScreen> {
         case SpecFieldType.text:
           _textControllers[key] = TextEditingController(text: existing ?? '');
         case SpecFieldType.dropdown:
-          _singleValues[key] =
-              (existing == null || existing.isEmpty) ? null : existing;
+          _singleValues[key] = (existing == null || existing.isEmpty)
+              ? null
+              : existing;
+        case SpecFieldType.multiSelect:
+          _multiValues[key] = existing == null
+              ? <String>{}
+              : splitValues(existing).toSet();
       }
     }
   }
 
-  // everything the user can edit, flattened into one string
+  // everything the user can edit, squashed into one string
   String _snapshot() {
     final parts = <String>[
       _selectedCategory ?? '',
       _nameController.text.trim(),
       _manufacturerController.text.trim(),
       _quantityController.text.trim(),
+      _notesController.text.trim(),
+      'kit=$_isKit|${_kitNameController.text.trim()}|'
+          '${(_kitIncludes.toList()..sort()).join(',')}',
     ];
 
     final category = _selectedCategory;
@@ -96,6 +138,9 @@ class _ComponentFormScreenState extends ConsumerState<ComponentFormScreen> {
             parts.add('$key=${_textControllers[key]?.text.trim() ?? ''}');
           case SpecFieldType.dropdown:
             parts.add('$key=${_singleValues[key] ?? ''}');
+          case SpecFieldType.multiSelect:
+            final chosen = (_multiValues[key] ?? <String>{}).toList()..sort();
+            parts.add('$key=${chosen.join(',')}');
         }
       }
     }
@@ -138,6 +183,8 @@ class _ComponentFormScreenState extends ConsumerState<ComponentFormScreen> {
     _nameController.dispose();
     _manufacturerController.dispose();
     _quantityController.dispose();
+    _kitNameController.dispose();
+    _notesController.dispose();
     for (final c in _textControllers.values) {
       c.dispose();
     }
@@ -157,18 +204,30 @@ class _ComponentFormScreenState extends ConsumerState<ComponentFormScreen> {
           specs[key] = _textControllers[key]?.text.trim() ?? '';
         case SpecFieldType.dropdown:
           specs[key] = _singleValues[key] ?? '';
+        case SpecFieldType.multiSelect:
+          specs[key] = (_multiValues[key] ?? <String>{}).join(', ');
       }
     }
+
+    if (_isCustom) specs['notes'] = _notesController.text.trim();
+
+    // declaring a kit sets the case's own kit to the new kit name
+    final declaringKit = category == 'Case' && _isKit && !_alreadyInKit;
+    final kitName = _kitNameController.text.trim();
+    if (declaringKit) specs[kitKey] = kitName;
 
     final db = ref.read(databaseProvider);
     await db.upsertComponent(
       componentId: widget.existing?.id,
       name: _nameController.text.trim(),
-      manufacturer: _manufacturerController.text.trim(),
+      manufacturer: _isCustom ? '' : _manufacturerController.text.trim(),
       category: category,
       quantity: int.parse(_quantityController.text.trim()),
       specs: specs,
     );
+
+    // the kit name shows up as an option on the case and the ticked categories
+    if (declaringKit) await db.createKit(kitName, _kitIncludes.toList());
 
     if (mounted) Navigator.pop(context);
   }
@@ -186,7 +245,7 @@ class _ComponentFormScreenState extends ConsumerState<ComponentFormScreen> {
         label: label,
         builtInOptions: builtIn,
         onDeleted: (deleted) {
-          // if the option being deleted is the one selected, clear it
+          // if the option being deleted is the selected one, clear it
           if (_singleValues[key] == deleted) {
             setState(() => _singleValues[key] = null);
           }
@@ -197,8 +256,61 @@ class _ComponentFormScreenState extends ConsumerState<ComponentFormScreen> {
     if (!mounted) return;
     setState(() {
       if (picked != null) _singleValues[key] = picked;
-      // a new key makes Flutter rebuild the dropdown with the right value
+      // a new key makes flutter rebuild the dropdown with the right value
       _fieldRevision[key] = (_fieldRevision[key] ?? 0) + 1;
+    });
+  }
+
+  // opens the dialog for making or removing categories, a new one gets selected
+  Future<void> _openNewCategory() async {
+    final picked = await showDialog<String>(
+      context: context,
+      builder: (_) => _NewCategoryDialog(
+        onDeleted: (name) {
+          // the deleted category was the selected one
+          if (_selectedCategory == name) {
+            setState(() => _selectedCategory = null);
+          }
+        },
+      ),
+    );
+
+    if (!mounted) return;
+    setState(() {
+      if (picked != null) {
+        _selectedCategory = picked;
+        _isKit = false;
+        _kitIncludes.clear();
+        _loadSpecsFor(picked);
+      }
+      // a new key makes flutter rebuild the dropdown with the right value
+      _categoryRevision++;
+    });
+  }
+
+  // same dialog as the dropdowns, a picked option gets added to the selection
+  Future<void> _openOtherForMulti(
+    String key,
+    String fieldId,
+    String label,
+    List<String> builtIn,
+  ) async {
+    final picked = await showDialog<String>(
+      context: context,
+      builder: (_) => _OtherOptionsDialog(
+        fieldId: fieldId,
+        label: label,
+        builtInOptions: builtIn,
+        onDeleted: (deleted) =>
+            setState(() => _multiValues[key]?.remove(deleted)),
+      ),
+    );
+
+    if (!mounted || picked == null) return;
+    setState(() {
+      final chosen = _multiValues.putIfAbsent(key, () => <String>{});
+      chosen.remove(notSupported);
+      chosen.add(picked);
     });
   }
 
@@ -214,14 +326,66 @@ class _ComponentFormScreenState extends ConsumerState<ComponentFormScreen> {
     }
 
     final fieldId = configIdFor(category, key);
-    final customs = (ref.watch(specOptionsProvider).value ?? const <SpecOption>[])
-        .where((o) => o.fieldId == fieldId)
-        .map((o) => o.value)
-        .toList();
+    final customs =
+        (ref.watch(specOptionsProvider).value ?? const <SpecOption>[])
+            .where((o) => o.fieldId == fieldId)
+            .map((o) => o.value)
+            .toList();
+
+    if (config.type == SpecFieldType.multiSelect) {
+      final chosen = _multiValues[key] ??= <String>{};
+      // built in options, then custom ones, then anything saved that is no longer listed
+      final options = <String>{
+        ...config.options,
+        ...customs,
+        ...chosen,
+      }.toList();
+
+      return InputDecorator(
+        decoration: InputDecoration(
+          labelText: label,
+          border: const OutlineInputBorder(),
+        ),
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            for (final option in options)
+              FilterChip(
+                label: Text(option),
+                selected: chosen.contains(option),
+                onSelected: (on) => setState(() {
+                  if (on) {
+                    if (option == notSupported) {
+                      // not supported excludes every other option
+                      chosen
+                        ..clear()
+                        ..add(option);
+                    } else {
+                      chosen
+                        ..remove(notSupported)
+                        ..add(option);
+                    }
+                  } else {
+                    chosen.remove(option);
+                  }
+                }),
+              ),
+            ActionChip(
+              avatar: const Icon(Icons.add, size: 16),
+              label: const Text('Others'),
+              onPressed: () =>
+                  _openOtherForMulti(key, fieldId, label, config.options),
+            ),
+          ],
+        ),
+      );
+    }
+
     final current = _singleValues[key];
 
-    // built-in options, then the user's custom ones, then (if needed) the
-    // saved value of a part whose option has since been deleted
+    // built in options, then the custom ones, then (if needed) the saved value
+    // of a part whose option has since been deleted
     final options = <String>[
       ...config.options,
       ...customs.where((c) => !config.options.contains(c)),
@@ -261,9 +425,149 @@ class _ComponentFormScreenState extends ConsumerState<ComponentFormScreen> {
     );
   }
 
+  // the "this case is a kit" part, only shown for a case
+  Widget _kitSection() {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('This case is a kit'),
+              subtitle: const Text(
+                'Parts from the same kit are treated as compatible with each other',
+              ),
+              value: _isKit,
+              onChanged: (on) => setState(() {
+                _isKit = on;
+                // start the kit name off as the case name
+                if (on && _kitNameController.text.isEmpty) {
+                  _kitNameController.text = _nameController.text.trim();
+                }
+              }),
+            ),
+            if (_isKit) ...[
+              TextFormField(
+                controller: _kitNameController,
+                decoration: const InputDecoration(labelText: 'Kit name'),
+                validator: (value) {
+                  final name = (value ?? '').trim();
+                  if (name.isEmpty) return 'Give the kit a name';
+                  final taken =
+                      (ref.read(specOptionsProvider).value ??
+                              const <SpecOption>[])
+                          .any(
+                            (o) =>
+                                o.fieldId == 'Case.kit' &&
+                                o.value.toLowerCase() == name.toLowerCase(),
+                          );
+                  if (taken) return 'A kit with this name already exists';
+                  return null;
+                },
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'What else comes in the kit?',
+                style: Theme.of(context).textTheme.labelLarge,
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final category in kitIncludableCategories)
+                    FilterChip(
+                      label: Text(category),
+                      selected: _kitIncludes.contains(category),
+                      onSelected: (on) => setState(() {
+                        if (on) {
+                          _kitIncludes.add(category);
+                        } else {
+                          _kitIncludes.remove(category);
+                        }
+                      }),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'The kit name becomes an option on the case and on every '
+                'category you tick here.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  // lists the builds this part is in, with how many units each build uses
+  Widget _assignedSection(int componentId) {
+    final assignedAsync = ref.watch(assignedBuildsProvider(componentId));
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Currently assigned to',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            const SizedBox(height: 4),
+            assignedAsync.when(
+              loading: () => const Padding(
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: LinearProgressIndicator(),
+              ),
+              error: (e, st) => Text('Error: $e'),
+              data: (assigned) {
+                if (assigned.isEmpty) {
+                  return Text(
+                    'Not assigned to any build',
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodyMedium?.copyWith(color: Colors.grey),
+                  );
+                }
+                return Column(
+                  children: [
+                    for (final entry in assigned)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        leading: const Icon(Icons.build_outlined, size: 20),
+                        title: Text(entry.build.name),
+                        subtitle: Text(entry.build.status),
+                        trailing: entry.quantity != 1
+                            ? Text('x${entry.quantity}')
+                            : null,
+                      ),
+                  ],
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isEditing = widget.existing != null;
+    // built in categories, then the ones the user made
+    final customNames =
+        (ref.watch(customCategoriesProvider).value ?? const <CustomCategory>[])
+            .map((c) => c.name);
+    final categoryNames = <String>{
+      ...categorySpecFields.keys,
+      ...customNames,
+      if (_selectedCategory != null) _selectedCategory!,
+    }.toList();
 
     return PopScope(
       // we decide ourselves whether leaving is allowed (see _handleBack)
@@ -284,21 +588,37 @@ class _ComponentFormScreenState extends ConsumerState<ComponentFormScreen> {
                   padding: const EdgeInsets.all(16),
                   children: [
                     DropdownButtonFormField<String>(
+                      key: ValueKey('category#$_categoryRevision'),
                       initialValue: _selectedCategory,
+                      isExpanded: true,
                       decoration: const InputDecoration(labelText: 'Category'),
                       items: [
-                        for (final category in categorySpecFields.keys)
+                        for (final category in categoryNames)
                           DropdownMenuItem(
                             value: category,
                             child: Text(category),
                           ),
+                        if (!isEditing)
+                          const DropdownMenuItem(
+                            value: _newCategoryToken,
+                            child: Text(
+                              'New category...',
+                              style: TextStyle(fontStyle: FontStyle.italic),
+                            ),
+                          ),
                       ],
                       onChanged: isEditing
-                          ? null // locked once created (so saved specs stay valid)
+                          ? null // locked once created so saved specs stay valid
                           : (value) {
                               if (value == null) return;
+                              if (value == _newCategoryToken) {
+                                _openNewCategory();
+                                return;
+                              }
                               setState(() {
                                 _selectedCategory = value;
+                                _isKit = false;
+                                _kitIncludes.clear();
                                 _loadSpecsFor(value);
                               });
                             },
@@ -311,19 +631,22 @@ class _ComponentFormScreenState extends ConsumerState<ComponentFormScreen> {
                       decoration: const InputDecoration(labelText: 'Name'),
                       validator: (value) =>
                           (value == null || value.trim().isEmpty)
-                              ? 'Required'
-                              : null,
+                          ? 'Required'
+                          : null,
                     ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: _manufacturerController,
-                      decoration:
-                          const InputDecoration(labelText: 'Manufacturer'),
-                      validator: (value) =>
-                          (value == null || value.trim().isEmpty)
-                              ? 'Required'
-                              : null,
-                    ),
+                    if (!_isCustom) ...[
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _manufacturerController,
+                        decoration: const InputDecoration(
+                          labelText: 'Manufacturer',
+                        ),
+                        validator: (value) =>
+                            (value == null || value.trim().isEmpty)
+                            ? 'Required'
+                            : null,
+                      ),
+                    ],
                     const SizedBox(height: 12),
                     TextFormField(
                       controller: _quantityController,
@@ -345,29 +668,54 @@ class _ComponentFormScreenState extends ConsumerState<ComponentFormScreen> {
                         return null;
                       },
                     ),
-                    if (_selectedCategory != null) ...[
+                    if (_isCustom) ...[
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _notesController,
+                        decoration: const InputDecoration(
+                          labelText: 'Notes',
+                          alignLabelWithHint: true,
+                        ),
+                        minLines: 3,
+                        maxLines: 6,
+                      ),
+                    ],
+                    if (_selectedCategory == 'Case' && !_alreadyInKit) ...[
+                      const SizedBox(height: 16),
+                      _kitSection(),
+                    ],
+                    if (_selectedCategory != null && !_isCustom) ...[
                       const SizedBox(height: 20),
                       Text(
                         'Specifications',
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '"(kit included)" options are treated as compatible. '
-                        '"proprietary" and "universal" are flagged for a manual check.',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
+                      if (_usesBundleOptions(_selectedCategory!)) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          'Proprietary (included with kit) only fits parts from the same '
+                          'kit. Universal options are flagged for a manual check instead '
+                          'of failing, and so is plain Proprietary.',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
                       const SizedBox(height: 12),
                       for (final key in categorySpecFields[_selectedCategory]!)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 16),
-                          child: _specField(_selectedCategory!, key),
-                        ),
+                        // the case's kit dropdown is replaced by the toggle while declaring
+                        if (!(key == kitKey && _isKit))
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 16),
+                            child: _specField(_selectedCategory!, key),
+                          ),
+                    ],
+                    if (isEditing) ...[
+                      const SizedBox(height: 8),
+                      _assignedSection(widget.existing!.id),
                     ],
                   ],
                 ),
               ),
-              // pinned below the scrolling list, so it is always on screen
+              // pinned below the scrolling list so its always on screen
               const Divider(height: 1),
               SafeArea(
                 top: false,
@@ -389,6 +737,7 @@ class _ComponentFormScreenState extends ConsumerState<ComponentFormScreen> {
     );
   }
 }
+
 // the dialog behind the "Others" entry: add a new option, or delete one
 class _OtherOptionsDialog extends ConsumerStatefulWidget {
   final String fieldId;
@@ -422,6 +771,10 @@ class _OtherOptionsDialogState extends ConsumerState<_OtherOptionsDialog> {
     final text = _controller.text.trim();
     if (text.isEmpty) {
       setState(() => _error = 'Enter a name for the new option');
+      return;
+    }
+    if (text.contains(',')) {
+      setState(() => _error = 'Commas are not allowed in options');
       return;
     }
 
@@ -483,9 +836,7 @@ class _OtherOptionsDialogState extends ConsumerState<_OtherOptionsDialog> {
                     InputChip(
                       label: Text(o.value),
                       onDeleted: () async {
-                        await ref
-                            .read(databaseProvider)
-                            .deleteSpecOption(o.id);
+                        await ref.read(databaseProvider).deleteSpecOption(o.id);
                         widget.onDeleted(o.value);
                       },
                     ),
@@ -494,6 +845,143 @@ class _OtherOptionsDialogState extends ConsumerState<_OtherOptionsDialog> {
             const SizedBox(height: 8),
             Text(
               'Deleting an option does not change parts that already use it.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Close'),
+        ),
+        FilledButton(onPressed: _add, child: const Text('Add')),
+      ],
+    );
+  }
+}
+
+// the dialog behind "New category": make a category or remove an unused one
+class _NewCategoryDialog extends ConsumerStatefulWidget {
+  final void Function(String deletedName) onDeleted;
+
+  const _NewCategoryDialog({required this.onDeleted});
+
+  @override
+  ConsumerState<_NewCategoryDialog> createState() => _NewCategoryDialogState();
+}
+
+class _NewCategoryDialogState extends ConsumerState<_NewCategoryDialog> {
+  final _controller = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _add() async {
+    final text = _controller.text.trim();
+    if (text.isEmpty) {
+      setState(() => _error = 'Enter a category name');
+      return;
+    }
+    if (text.length > 30) {
+      setState(() => _error = 'Keep it under 30 characters');
+      return;
+    }
+
+    final lower = text.toLowerCase();
+    // built in names and the others section are taken
+    final reserved = [...categorySpecFields.keys, 'Others'];
+    if (reserved.any((r) => r.toLowerCase() == lower)) {
+      setState(
+        () => _error = 'That name is already used by a built in category',
+      );
+      return;
+    }
+
+    // an existing category with the same name is just selected
+    final existing =
+        ref.read(customCategoriesProvider).value ?? const <CustomCategory>[];
+    for (final c in existing) {
+      if (c.name.toLowerCase() == lower) {
+        Navigator.pop(context, c.name);
+        return;
+      }
+    }
+
+    await ref.read(databaseProvider).addCustomCategory(text);
+    if (mounted) Navigator.pop(context, text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final customs =
+        ref.watch(customCategoriesProvider).value ?? const <CustomCategory>[];
+    final used =
+        ref
+            .watch(inventoryProvider)
+            .value
+            ?.map((i) => i.component.category)
+            .toSet() ??
+        <String>{};
+
+    return AlertDialog(
+      title: const Text('New category'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: _controller,
+              autofocus: true,
+              decoration: InputDecoration(
+                labelText: 'Category name',
+                hintText: 'e.g., deskmat',
+                errorText: _error,
+              ),
+              onSubmitted: (_) => _add(),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Your categories',
+              style: Theme.of(context).textTheme.labelLarge,
+            ),
+            const SizedBox(height: 8),
+            if (customs.isEmpty)
+              Text('None yet.', style: Theme.of(context).textTheme.bodySmall)
+            else
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  for (final c in customs)
+                    InputChip(
+                      label: Text(c.name),
+                      // a category that still has parts cant be deleted
+                      onDeleted: used.contains(c.name)
+                          ? null
+                          : () async {
+                              final error = await ref
+                                  .read(databaseProvider)
+                                  .deleteCustomCategory(c.id, c.name);
+                              if (error != null && mounted) {
+                                ScaffoldMessenger.of(
+                                  context,
+                                ).showSnackBar(SnackBar(content: Text(error)));
+                              } else {
+                                widget.onDeleted(c.name);
+                              }
+                            },
+                    ),
+                ],
+              ),
+            const SizedBox(height: 8),
+            Text(
+              'Only categories with no parts can be deleted.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ],

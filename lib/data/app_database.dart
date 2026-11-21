@@ -14,6 +14,7 @@ part 'app_database.g.dart';
     BuildComponents,
     CompatibilityRules,
     SpecOptions,
+    CustomCategories,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -21,8 +22,8 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
     : super(executor ?? driftDatabase(name: 'keyventory'));
 
-  @override
-  int get schemaVersion => 4;
+    @override
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -35,9 +36,18 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(specOptions);
         await m.addColumn(compatibilityRules, compatibilityRules.skipIfPresent);
       }
-            if (from < 4) {
-        await m.addColumn(compatibilityRules, compatibilityRules.onlyWhenValueA);
-        await m.addColumn(compatibilityRules, compatibilityRules.requiredValueB);
+      if (from < 4) {
+        await m.addColumn(
+          compatibilityRules,
+          compatibilityRules.onlyWhenValueA,
+        );
+        await m.addColumn(
+          compatibilityRules,
+          compatibilityRules.requiredValueB,
+        );
+      }
+            if (from < 5) {
+        await m.createTable(customCategories);
       }
     },
     beforeOpen: (details) async {
@@ -307,5 +317,98 @@ class AppDatabase extends _$AppDatabase {
     if (error != null) return error;
     await unassignComponentFromBuild(buildId, oldComponentId);
     return null;
+  }
+
+  // returns null on success or a message saying why it was refused
+  Future<String?> updateAssignmentQuantity(
+    int buildId,
+    int componentId,
+    int newQuantity,
+  ) {
+    return transaction(() async {
+      if (newQuantity < 1) return 'Quantity must be at least 1.';
+
+      final component = await (select(
+        components,
+      )..where((c) => c.id.equals(componentId))).getSingleOrNull();
+      if (component == null) return 'That component no longer exists.';
+
+      final rows =
+          await (select(buildComponents)..where(
+                (bc) =>
+                    bc.buildId.equals(buildId) &
+                    bc.componentId.equals(componentId),
+              ))
+              .get();
+      if (rows.isEmpty) return 'That part is not in this build.';
+
+      // this build can hold what is still free plus what it already has
+      final current = rows.first.quantity;
+      final remaining = component.quantity - await unitsUsed(componentId);
+      final maxForThisBuild = remaining + current;
+
+      if (newQuantity > maxForThisBuild) {
+        return 'Only $maxForThisBuild of ${component.name} can go in this build.';
+      }
+
+      await (update(buildComponents)..where(
+            (bc) =>
+                bc.buildId.equals(buildId) & bc.componentId.equals(componentId),
+          ))
+          .write(BuildComponentsCompanion(quantity: Value(newQuantity)));
+      return null;
+    });
+  }
+
+  // makes a kit, the name becomes a kit option on the case and on each category it includes
+  Future<void> createKit(String name, List<String> includedCategories) async {
+    await transaction(() async {
+      for (final category in {'Case', ...includedCategories}) {
+        await addSpecOption('$category.kit', name);
+      }
+    });
+  }
+
+    Stream<List<CustomCategory>> watchCustomCategories() => (select(customCategories)
+        ..orderBy([(c) => OrderingTerm.asc(c.name)]))
+      .watch();
+
+  Future<void> addCustomCategory(String name) async {
+    await into(customCategories).insert(
+      CustomCategoriesCompanion.insert(name: name),
+      mode: InsertMode.insertOrIgnore,
+    );
+  }
+
+  // returns null on success, or why it was refused
+  Future<String?> deleteCustomCategory(int id, String name) async {
+    final inUse = await (select(components)
+          ..where((c) => c.category.equals(name)))
+        .get();
+    if (inUse.isNotEmpty) {
+      return 'Some parts still use "$name", delete or move them first';
+    }
+    await (delete(customCategories)..where((c) => c.id.equals(id))).go();
+    return null;
+  }
+
+    // builds a part is assigned to and how many units each build uses
+  Stream<List<({Build build, int quantity})>> watchBuildsForComponent(
+    int componentId,
+  ) {
+    final query = select(buildComponents).join([
+      innerJoin(builds, builds.id.equalsExp(buildComponents.buildId)),
+    ])
+      ..where(buildComponents.componentId.equals(componentId))
+      ..orderBy([OrderingTerm.asc(builds.name)]);
+
+    return query.watch().map(
+          (rows) => rows
+              .map((row) => (
+                    build: row.readTable(builds),
+                    quantity: row.readTable(buildComponents).quantity,
+                  ))
+              .toList(),
+        );
   }
 }

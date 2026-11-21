@@ -91,3 +91,13 @@ final specOptionsProvider = StreamProvider<List<SpecOption>>(
 final allSpecsProvider = StreamProvider<List<ComponentSpec>>(
   (ref) => ref.watch(databaseProvider).watchAllSpecs(),
 );
+
+final customCategoriesProvider = StreamProvider<List<CustomCategory>>(
+  (ref) => ref.watch(databaseProvider).watchCustomCategories(),
+);
+
+final assignedBuildsProvider = StreamProvider.family<
+    List<({Build build, int quantity})>, int>(
+  (ref, componentId) =>
+      ref.watch(databaseProvider).watchBuildsForComponent(componentId),
+);

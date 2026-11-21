@@ -8,6 +8,10 @@ import 'compare_builds_screen.dart';
 import '../../domain/validation_result.dart';
 import '../../domain/recommendation_engine.dart';
 import '../../domain/build_report.dart';
+import '../../domain/component_categories.dart';
+
+// label of the section for parts from categories the user made
+const _othersLabel = 'Others';
 
 class BuildDetailScreen extends ConsumerWidget {
   const BuildDetailScreen({super.key});
@@ -17,6 +21,7 @@ class BuildDetailScreen extends ConsumerWidget {
     Component c,
     int max, {
     int initial = 1,
+    String confirmLabel = 'Assign',
   }) async {
     if (max <= 1) return 1; // nothing to choose
 
@@ -34,7 +39,7 @@ class BuildDetailScreen extends ConsumerWidget {
             autofocus: true,
             keyboardType: TextInputType.number,
             decoration: InputDecoration(
-              labelText: 'Quantity ($max available)',
+              labelText: 'Quantity (up to $max)',
               errorText: error,
             ),
           ),
@@ -52,7 +57,7 @@ class BuildDetailScreen extends ConsumerWidget {
                 }
                 Navigator.pop(context, q);
               },
-              child: const Text('Assign'),
+              child: Text(confirmLabel),
             ),
           ],
         ),
@@ -94,12 +99,57 @@ class BuildDetailScreen extends ConsumerWidget {
     }
   }
 
-  // used for assigning and replacing, only parts of this category are offered
+  // lets the user change how many of a part this build uses
+  Future<void> _editQuantity(
+    BuildContext context,
+    WidgetRef ref,
+    int buildId,
+    Component c,
+    int current,
+  ) async {
+    final db = ref.read(databaseProvider);
+    final inventory = await db.watchInventory().first;
+    final matches = inventory.where((i) => i.component.id == c.id);
+    if (matches.isEmpty) return;
+
+    // what this build could hold is whats still free plus what it already has
+    final max = matches.first.remaining + current;
+
+    if (!context.mounted) return;
+    if (max <= 1) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Only 1 ${c.name} available, so the quantity stays at 1',
+          ),
+        ),
+      );
+      return;
+    }
+
+    final newQty = await _askQuantity(
+      context,
+      c,
+      max,
+      initial: current,
+      confirmLabel: 'Save',
+    );
+    if (newQty == null || newQty == current) return;
+
+    final error = await db.updateAssignmentQuantity(buildId, c.id, newQty);
+    if (error != null && context.mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error)));
+    }
+  }
+
+  // used for assigning and replacing, a null category means the others section
   Future<void> _pickComponentToAssign(
     BuildContext context,
     WidgetRef ref,
     int buildId, {
-    required String category,
+    required String? category,
     Component? replacing,
     int replacingQuantity = 1,
   }) async {
@@ -108,17 +158,23 @@ class BuildDetailScreen extends ConsumerWidget {
     final assigned = await db.watchComponentsForBuild(buildId).first;
     final assignedIds = assigned.map((c) => c.id).toSet();
 
-    // only this category, and nothing thats already in the build
+    // others offers every category the user made, otherwise just the one category
     final notInBuild = inventory.where((i) {
-      if (i.component.category != category) return false;
-      if (assignedIds.contains(i.component.id)) return false;
-      return true;
+      final part = i.component;
+      final inScope = category == null
+          ? isCustomCategory(part.category)
+          : part.category == category;
+      return inScope && !assignedIds.contains(part.id);
     }).toList();
+
+    // custom parts have no compatibility rules so no status is shown for them
+    final showStatus = category != null && !isCustomCategory(category);
 
     final assignable = notInBuild.where((i) => i.isAvailable).toList();
     // owned but every unit is already in builds
-    final exhausted =
-        notInBuild.where((i) => i.total > 0 && !i.isAvailable).toList();
+    final exhausted = notInBuild
+        .where((i) => i.total > 0 && !i.isAvailable)
+        .toList();
     final remainingById = {
       for (final i in notInBuild) i.component.id: i.remaining,
     };
@@ -139,25 +195,27 @@ class BuildDetailScreen extends ConsumerWidget {
 
     if (!context.mounted) return;
 
+    final title = replacing != null
+        ? 'Replace ${replacing.name}'
+        : (category == null ? 'Assign to Others' : 'Assign a $category');
+    final emptyText = category == null
+        ? 'Nothing available. Make a category and a part in the Inventory tab, then set a quantity on it.'
+        : 'No $category available. Set a quantity on the ones you own in the Inventory tab.';
+
     final chosen = await showDialog<Component>(
       context: context,
       builder: (context) => SimpleDialog(
-        title: Text(
-          replacing == null ? 'Assign a $category' : 'Replace ${replacing.name}',
-        ),
+        title: Text(title),
         children: [
           if (ranked.isEmpty && exhausted.isEmpty)
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(
-                'No $category available. Set a quantity on the ones you own in the Inventory tab.',
-              ),
-            ),
+            Padding(padding: const EdgeInsets.all(16), child: Text(emptyText)),
           for (final rec in ranked)
             SimpleDialogOption(
               onPressed: () => Navigator.pop(context, rec.component),
               child: Opacity(
-                opacity: rec.result.status == CompatibilityStatus.incompatible
+                opacity:
+                    showStatus &&
+                        rec.result.status == CompatibilityStatus.incompatible
                     ? 0.55
                     : 1,
                 child: Row(
@@ -168,11 +226,13 @@ class BuildDetailScreen extends ConsumerWidget {
                         children: [
                           Text(rec.component.name),
                           Text(
-                            '${remainingById[rec.component.id]} available',
+                            (showStatus ? '' : '${rec.component.category} | ') +
+                                '${remainingById[rec.component.id]} available',
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
-                          if (rec.result.status !=
-                              CompatibilityStatus.compatible)
+                          if (showStatus &&
+                              rec.result.status !=
+                                  CompatibilityStatus.compatible)
                             Text(
                               rec.result.message,
                               style: TextStyle(
@@ -183,14 +243,15 @@ class BuildDetailScreen extends ConsumerWidget {
                         ],
                       ),
                     ),
-                    Chip(
-                      label: Text(statusLabels[rec.result.status]!),
-                      backgroundColor: statusColors[rec.result.status]!
-                          .withValues(alpha: 0.2),
-                      labelStyle: TextStyle(
-                        color: statusColors[rec.result.status],
+                    if (showStatus)
+                      Chip(
+                        label: Text(statusLabels[rec.result.status]!),
+                        backgroundColor: statusColors[rec.result.status]!
+                            .withValues(alpha: 0.2),
+                        labelStyle: TextStyle(
+                          color: statusColors[rec.result.status],
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),
@@ -211,18 +272,23 @@ class BuildDetailScreen extends ConsumerWidget {
     if (!context.mounted) return;
 
     final maxQty = remainingById[chosen.id] ?? 1;
-    final quantity = await _askQuantity(
-      context,
-      chosen,
-      maxQty,
-      initial: replacing == null
-          ? 1
-          : (replacingQuantity > maxQty ? maxQty : replacingQuantity),
-    );
+    // when replacing, start from the old amount but never above what is left
+    final startQty = replacing == null
+        ? 1
+        : (replacingQuantity > maxQty ? maxQty : replacingQuantity);
+
+    // only switches ask how many, everything else just uses the start amount
+    final quantity = quantityPromptCategories.contains(category)
+        ? await _askQuantity(context, chosen, maxQty, initial: startQty)
+        : startQty;
     if (quantity == null) return;
 
     final error = replacing == null
-        ? await db.assignComponentToBuild(buildId, chosen.id, quantity: quantity)
+        ? await db.assignComponentToBuild(
+            buildId,
+            chosen.id,
+            quantity: quantity,
+          )
         : await db.replaceAssignment(
             buildId,
             replacing.id,
@@ -231,9 +297,9 @@ class BuildDetailScreen extends ConsumerWidget {
           );
 
     if (error != null && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error)));
     }
   }
 
@@ -245,16 +311,18 @@ class BuildDetailScreen extends ConsumerWidget {
     String category,
     bool hasParts,
   ) {
+    final isOthers = category == _othersLabel;
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 8, 0),
       child: Row(
         children: [
           Text(category, style: Theme.of(context).textTheme.titleMedium),
-          if (!requiredSlots.contains(category))
+          if (isOthers || !requiredSlots.contains(category))
             Padding(
               padding: const EdgeInsets.only(left: 8),
               child: Text(
-                'optional',
+                isOthers ? 'your own categories' : 'optional',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
@@ -264,7 +332,8 @@ class BuildDetailScreen extends ConsumerWidget {
               context,
               ref,
               buildId,
-              category: category,
+              // null makes the picker offer every category the user made
+              category: isOthers ? null : category,
             ),
             icon: const Icon(Icons.add, size: 18),
             label: Text(hasParts ? 'Add another' : 'Assign'),
@@ -281,94 +350,129 @@ class BuildDetailScreen extends ConsumerWidget {
     int buildId,
     String category,
   ) {
+    final isOthers = category == _othersLabel;
+
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: ListTile(
         dense: true,
         leading: const Icon(Icons.radio_button_unchecked, color: Colors.grey),
         title: Text(
-          'No $category assigned',
+          isOthers
+              ? 'Nothing from your own categories assigned'
+              : 'No $category assigned',
           style: const TextStyle(color: Colors.grey),
         ),
         onTap: () => _pickComponentToAssign(
           context,
           ref,
           buildId,
-          category: category,
+          category: isOthers ? null : category,
         ),
       ),
     );
   }
 
-  // one assigned part plus its warning panel if it has one
+  // one assigned part with its actions and a warning panel when it has one
   Widget _assignedCard(
     BuildContext context,
     WidgetRef ref,
     Build build,
     Component c,
     ValidationResult? result,
-    int quantity,
-  ) {
+    int quantity, {
+    String? notes,
+  }) {
+    // parts from user made categories have no compatibility status
+    final custom = isCustomCategory(c.category);
     final status = result?.status ?? CompatibilityStatus.compatible;
-    final color = statusColors[status]!;
+    final color = custom ? Colors.blueGrey : statusColors[status]!;
+    // only switches use quantities above one, so only they can be edited
+    final canEditQuantity = quantityPromptCategories.contains(c.category);
 
-    return Column(
-      children: [
-        Card(
-          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          child: ListTile(
+    final subtitleLines = <String>[
+      if (custom) c.category,
+      if (canEditQuantity)
+        'x$quantity | tap to change'
+      else if (quantity != 1)
+        'x$quantity',
+      if (custom && notes != null && notes.trim().isNotEmpty) notes.trim(),
+    ];
+
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      child: Column(
+        children: [
+          ListTile(
             leading: Container(width: 4, color: color),
             title: Text(c.name),
-            subtitle: Text('x$quantity'),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
+            subtitle: subtitleLines.isEmpty
+                ? null
+                : Text(
+                    subtitleLines.join('\n'),
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+            trailing: custom
+                ? null
+                : Chip(
+                    label: Text(statusLabels[status]!),
+                    backgroundColor: color.withValues(alpha: 0.2),
+                    labelStyle: TextStyle(color: color),
+                  ),
+            onTap: canEditQuantity
+                ? () => _editQuantity(context, ref, build.id, c, quantity)
+                : null,
+          ),
+          if (!custom &&
+              status != CompatibilityStatus.compatible &&
+              result != null)
+            Container(
+              margin: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.warning_amber_rounded, color: color, size: 18),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(result.message, style: TextStyle(color: color)),
+                  ),
+                ],
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.only(right: 8, bottom: 4),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                Chip(
-                  label: Text(statusLabels[status]!),
-                  backgroundColor: color.withValues(alpha: 0.2),
-                  labelStyle: TextStyle(color: color),
+                TextButton.icon(
+                  onPressed: () => _pickComponentToAssign(
+                    context,
+                    ref,
+                    build.id,
+                    category: c.category,
+                    replacing: c,
+                    replacingQuantity: quantity,
+                  ),
+                  icon: const Icon(Icons.swap_horiz, size: 18),
+                  label: const Text('Replace'),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.close),
+                TextButton.icon(
                   onPressed: () => ref
                       .read(databaseProvider)
                       .unassignComponentFromBuild(build.id, c.id),
+                  icon: const Icon(Icons.close, size: 18),
+                  label: const Text('Remove'),
                 ),
               ],
             ),
           ),
-        ),
-        if (status != CompatibilityStatus.compatible && result != null)
-          Container(
-            margin: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.warning_amber_rounded, color: color, size: 18),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(result.message, style: TextStyle(color: color)),
-                ),
-                if (status == CompatibilityStatus.incompatible)
-                  TextButton(
-                    onPressed: () => _pickComponentToAssign(
-                      context,
-                      ref,
-                      build.id,
-                      category: c.category,
-                      replacing: c,
-                      replacingQuantity: quantity,
-                    ),
-                    child: const Text('Replace'),
-                  ),
-              ],
-            ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -388,7 +492,8 @@ class BuildDetailScreen extends ConsumerWidget {
               onPressed: () => Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => CompareBuildsScreen(initialLeftId: selectedId),
+                  builder: (_) =>
+                      CompareBuildsScreen(initialLeftId: selectedId),
                 ),
               ),
             ),
@@ -409,6 +514,13 @@ class BuildDetailScreen extends ConsumerWidget {
           final report = ref.watch(buildReportProvider(build.id)).value;
           final quantities =
               ref.watch(selectedBuildQuantitiesProvider).value ?? {};
+          final allSpecs =
+              ref.watch(allSpecsProvider).value ?? const <ComponentSpec>[];
+          // notes of the parts the user made, keyed by part id
+          final notesById = {
+            for (final s in allSpecs)
+              if (s.specKey == 'notes') s.componentId: s.specValue,
+          };
 
           return Column(
             children: [
@@ -449,7 +561,7 @@ class BuildDetailScreen extends ConsumerWidget {
                   loading: () =>
                       const Center(child: CircularProgressIndicator()),
                   error: (e, st) => Center(child: Text('Error: $e')),
-                  data: (components) {
+                                    data: (components) {
                     final results = validationAsync.value ?? [];
                     ValidationResult? resultFor(int componentId) {
                       for (final r in results) {
@@ -458,13 +570,21 @@ class BuildDetailScreen extends ConsumerWidget {
                       return null;
                     }
 
-                    // group the assigned parts by category
+                    // built in categories keep their sections, parts from
+                    // categories the user made all land in others
                     final byCategory = <String, List<Component>>{};
+                    final otherParts = <Component>[];
                     for (final c in components) {
-                      byCategory.putIfAbsent(c.category, () => []).add(c);
+                      if (isCustomCategory(c.category)) {
+                        otherParts.add(c);
+                      } else {
+                        byCategory.putIfAbsent(c.category, () => []).add(c);
+                      }
                     }
+                    otherParts.sort((a, b) => a.category == b.category
+                        ? a.name.compareTo(b.name)
+                        : a.category.compareTo(b.category));
 
-                    // the fixed sections first, then any category we didnt plan for
                     final sections = [
                       ...buildSlotOrder,
                       ...byCategory.keys.where(
@@ -495,6 +615,26 @@ class BuildDetailScreen extends ConsumerWidget {
                                 quantities[c.id] ?? 1,
                               ),
                         ],
+                        _sectionHeader(
+                          context,
+                          ref,
+                          build.id,
+                          _othersLabel,
+                          otherParts.isNotEmpty,
+                        ),
+                        if (otherParts.isEmpty)
+                          _emptySlot(context, ref, build.id, _othersLabel)
+                        else
+                          for (final c in otherParts)
+                            _assignedCard(
+                              context,
+                              ref,
+                              build,
+                              c,
+                              resultFor(c.id),
+                              quantities[c.id] ?? 1,
+                              notes: notesById[c.id],
+                            ),
                         const SizedBox(height: 8),
                       ],
                     );

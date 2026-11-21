@@ -63,3 +63,9 @@ class SpecOptions extends Table {
         {fieldId, value},
       ];
 }
+
+// categories the user made, parts store the name in their category column
+class CustomCategories extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text().unique()();
+}
