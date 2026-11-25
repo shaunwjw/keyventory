@@ -15,6 +15,7 @@ List<ValidationResult> validateBuild({
   required List<Component> components,
   required List<ComponentSpec> allSpecs,
   required List<CompatibilityRule> rules,
+  Set<String> confirmedPairs = const {},
 }) {
   final specsByComponent = <int, List<ComponentSpec>>{};
   for (final spec in allSpecs) {
@@ -44,6 +45,8 @@ List<ValidationResult> validateBuild({
     CompatibilityStatus status = CompatibilityStatus.compatible;
     final messages = <String>[];
     final conflicting = <int>{};
+    final manualWith = <int>{};
+    final confirmed = <int>{};
 
     for (final rule in applicableRules) {
       // skipped when the build has this category (rule 4 and daughterboards)
@@ -114,10 +117,19 @@ List<ValidationResult> validateBuild({
         );
       }
 
-      switch (outcome.verdict) {
+      // a manual check the user confirmed for this pair counts as a match
+      var verdict = outcome.verdict;
+      if (verdict == _Verdict.manual &&
+          confirmedPairs.contains(pairKey(partA.id, partB.id))) {
+        confirmed.add(otherComponent.id);
+        verdict = _Verdict.match;
+      }
+
+      switch (verdict) {
         case _Verdict.match:
           break;
         case _Verdict.manual:
+          manualWith.add(otherComponent.id);
           status = _worse(status, CompatibilityStatus.manualCheck);
           messages.add(
             'Check ${labelFor(rule.specKeyA).toLowerCase()} between '
@@ -167,12 +179,15 @@ List<ValidationResult> validateBuild({
         status: status,
         message: messages.isEmpty ? 'Compatible' : messages.join(' '),
         conflictsWith: conflicting.toList(),
+        manualWith: manualWith.toList(),
+        confirmedWith: confirmed.toList(),
       ),
     );
   }
 
   return results;
 }
+
 // values can be a comma separated list, a side with several values fits if any of them fits
 _Outcome _compare(
   String operator,
@@ -206,11 +221,11 @@ _Outcome _compare(
 
 // lower is better
 int _rank(_Verdict verdict) => switch (verdict) {
-      _Verdict.match => 0,
-      _Verdict.manual => 1,
-      _Verdict.needsKit => 2,
-      _Verdict.mismatch => 3,
-    };
+  _Verdict.match => 0,
+  _Verdict.manual => 1,
+  _Verdict.needsKit => 2,
+  _Verdict.mismatch => 3,
+};
 
 _Outcome _compareOne(
   String operator,
@@ -234,7 +249,8 @@ _Outcome _compareOne(
       return const _Outcome(_Verdict.match);
     }
 
-    final sameKit = kitA != null &&
+    final sameKit =
+        kitA != null &&
         kitB != null &&
         kitA.toLowerCase() == kitB.toLowerCase();
     if (sameKit) return const _Outcome(_Verdict.match);

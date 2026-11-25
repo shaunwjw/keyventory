@@ -492,4 +492,71 @@ void main() {
     // layout wrong, the worst result wins even though mounting is only a manual check
     expect(statusFor('65%'), CompatibilityStatus.incompatible);
   });
+
+    test('a manual check the user confirmed counts as compatible', () {
+    final components = [_component(1, 'PCB'), _component(2, 'Case')];
+    final specs = [
+      _spec(1, 'pcb_outline', universalManual),
+      _spec(2, 'pcb_outline', 'Outline B'),
+    ];
+
+    final before = validateBuild(
+      components: components,
+      allSpecs: specs,
+      rules: [outlineRule],
+    );
+    expect(_statusOf(before, 1), CompatibilityStatus.manualCheck);
+    expect(before.firstWhere((r) => r.componentId == 1).manualWith, [2]);
+
+    final after = validateBuild(
+      components: components,
+      allSpecs: specs,
+      rules: [outlineRule],
+      confirmedPairs: {pairKey(2, 1)},
+    );
+    expect(_statusOf(after, 1), CompatibilityStatus.compatible);
+    expect(_statusOf(after, 2), CompatibilityStatus.compatible);
+    expect(after.firstWhere((r) => r.componentId == 1).confirmedWith, [2]);
+  });
+
+  test('confirming never hides a real mismatch', () {
+    final results = validateBuild(
+      components: [_component(1, 'PCB'), _component(2, 'Case')],
+      allSpecs: [
+        _spec(1, 'pcb_outline', universalManual),
+        _spec(2, 'pcb_outline', 'Outline B'),
+        _spec(1, 'layout', '60%'),
+        _spec(2, 'layout', '65%'),
+      ],
+      rules: [outlineRule, _rule('PCB', 'Case', 'layout', 'layout')],
+      confirmedPairs: {pairKey(1, 2)},
+    );
+    expect(_statusOf(results, 1), CompatibilityStatus.incompatible);
+  });
+
+  test('a confirmation only covers its own pair', () {
+    final results = validateBuild(
+      components: [
+        _component(1, 'PCB'),
+        _component(2, 'Case'),
+        _component(3, 'Plate'),
+      ],
+      allSpecs: [
+        _spec(1, 'pcb_outline', universalManual),
+        _spec(2, 'pcb_outline', 'Outline B'),
+        _spec(1, 'mounting', universalManual),
+        _spec(3, 'mounting', 'Tray'),
+      ],
+      rules: [outlineRule, _rule('PCB', 'Plate', 'mounting', 'mounting')],
+      confirmedPairs: {pairKey(1, 2)},
+    );
+    final pcb = results.firstWhere((r) => r.componentId == 1);
+    expect(pcb.status, CompatibilityStatus.manualCheck);
+    expect(pcb.manualWith, [3]);
+    expect(pcb.confirmedWith, [2]);
+  });
+
+  test('pair keys do not depend on order', () {
+    expect(pairKey(3, 1), pairKey(1, 3));
+  });
 }

@@ -69,3 +69,18 @@ class CustomCategories extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get name => text().unique()();
 }
+
+// a manual check the user confirmed, tied to the two assignments it is about
+// assignmentA is always the smaller id so a pair is only stored one way
+class ManualConfirmations extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get assignmentA =>
+      integer().references(BuildComponents, #id, onDelete: KeyAction.cascade)();
+  IntColumn get assignmentB =>
+      integer().references(BuildComponents, #id, onDelete: KeyAction.cascade)();
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+        {assignmentA, assignmentB},
+      ];
+}

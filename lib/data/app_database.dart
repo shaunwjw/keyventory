@@ -3,6 +3,7 @@ import 'package:drift_flutter/drift_flutter.dart';
 import 'tables.dart';
 import 'seed_data.dart';
 import '../domain/inventory_item.dart';
+import '../domain/validation_result.dart';
 
 part 'app_database.g.dart';
 
@@ -15,6 +16,7 @@ part 'app_database.g.dart';
     CompatibilityRules,
     SpecOptions,
     CustomCategories,
+    ManualConfirmations,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -23,7 +25,7 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? driftDatabase(name: 'keyventory'));
 
     @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -49,6 +51,9 @@ class AppDatabase extends _$AppDatabase {
             if (from < 5) {
         await m.createTable(customCategories);
       }
+            if (from < 6) {
+        await m.createTable(manualConfirmations);
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
@@ -73,6 +78,7 @@ class AppDatabase extends _$AppDatabase {
   }) async {
     return transaction(() async {
       int id;
+      Map<String, String>? specsBefore;
       if (componentId == null) {
         // creating a new component
         id = await into(components).insert(
@@ -86,6 +92,7 @@ class AppDatabase extends _$AppDatabase {
       } else {
         // editing an existing component
         id = componentId;
+        specsBefore = await _specMap(id);
         final used = await unitsUsed(id);
         if (quantity < used) {
           throw StateError(
@@ -128,6 +135,14 @@ class AppDatabase extends _$AppDatabase {
           await (update(componentSpecs)..where((s) => s.id.equals(existing.id)))
               .write(ComponentSpecsCompanion(specValue: Value(entry.value)));
         }
+      }
+
+      // a confirmation only holds for the specs it was made with
+      if (specsBefore != null) {
+        final specsAfter = await _specMap(id);
+        final changed = specsBefore.length != specsAfter.length ||
+            specsBefore.entries.any((e) => specsAfter[e.key] != e.value);
+        if (changed) await clearConfirmationsFor(id);
       }
 
       return id;
@@ -410,5 +425,94 @@ class AppDatabase extends _$AppDatabase {
                   ))
               .toList(),
         );
+  }
+
+    // pairs of parts in a build whose manual check was confirmed, as "low-high" ids
+  Stream<Set<String>> watchConfirmedPairs(int buildId) {
+    final a = alias(buildComponents, 'a');
+    final b = alias(buildComponents, 'b');
+
+    final query = select(manualConfirmations).join([
+      innerJoin(a, a.id.equalsExp(manualConfirmations.assignmentA)),
+      innerJoin(b, b.id.equalsExp(manualConfirmations.assignmentB)),
+    ])
+      ..where(a.buildId.equals(buildId));
+
+    return query.watch().map(
+          (rows) => <String>{
+            for (final row in rows)
+              pairKey(row.readTable(a).componentId, row.readTable(b).componentId),
+          },
+        );
+  }
+
+  Future<int?> _assignmentId(int buildId, int componentId) async {
+    final rows = await (select(buildComponents)
+          ..where((bc) =>
+              bc.buildId.equals(buildId) & bc.componentId.equals(componentId)))
+        .get();
+    return rows.isEmpty ? null : rows.first.id;
+  }
+
+  // confirms the manual checks between a part and each of the given parts
+  Future<void> confirmPairs(
+    int buildId,
+    int componentId,
+    List<int> otherIds,
+  ) async {
+    await transaction(() async {
+      final mine = await _assignmentId(buildId, componentId);
+      if (mine == null) return;
+
+      for (final other in otherIds) {
+        final theirs = await _assignmentId(buildId, other);
+        if (theirs == null) continue;
+        await into(manualConfirmations).insert(
+          ManualConfirmationsCompanion.insert(
+            assignmentA: mine < theirs ? mine : theirs,
+            assignmentB: mine < theirs ? theirs : mine,
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
+      }
+    });
+  }
+
+  Future<void> undoConfirmation(
+    int buildId,
+    int componentId,
+    List<int> otherIds,
+  ) async {
+    final mine = await _assignmentId(buildId, componentId);
+    if (mine == null) return;
+
+    for (final other in otherIds) {
+      final theirs = await _assignmentId(buildId, other);
+      if (theirs == null) continue;
+      final low = mine < theirs ? mine : theirs;
+      final high = mine < theirs ? theirs : mine;
+      await (delete(manualConfirmations)
+            ..where((m) =>
+                m.assignmentA.equals(low) & m.assignmentB.equals(high)))
+          .go();
+    }
+  }
+
+  // wipes the confirmations of every assignment of this part
+  Future<void> clearConfirmationsFor(int componentId) async {
+    final mine = await (select(buildComponents)
+          ..where((bc) => bc.componentId.equals(componentId)))
+        .get();
+    final ids = mine.map((bc) => bc.id).toList();
+    if (ids.isEmpty) return;
+
+    await (delete(manualConfirmations)
+          ..where((m) => m.assignmentA.isIn(ids) | m.assignmentB.isIn(ids)))
+        .go();
+  }
+
+  Future<Map<String, String>> _specMap(int componentId) async {
+    final rows = await fetchSpecsFor(componentId);
+    return {for (final r in rows) r.specKey: r.specValue};
   }
 }

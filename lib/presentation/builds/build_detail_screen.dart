@@ -382,6 +382,7 @@ class BuildDetailScreen extends ConsumerWidget {
     ValidationResult? result,
     int quantity, {
     String? notes,
+    Map<int, String> names = const {},
   }) {
     // parts from user made categories have no compatibility status
     final custom = isCustomCategory(c.category);
@@ -440,6 +441,42 @@ class BuildDetailScreen extends ConsumerWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(result.message, style: TextStyle(color: color)),
+                  ),
+                  // only a manual check can be dismissed, once the user has verified it
+                  if (status == CompatibilityStatus.manualCheck &&
+                      result.manualWith.isNotEmpty)
+                    TextButton(
+                      onPressed: () => ref
+                          .read(databaseProvider)
+                          .confirmPairs(build.id, c.id, result.manualWith),
+                      child: const Text('Mark as checked'),
+                    ),
+                ],
+              ),
+            ),
+          if (!custom && result != null && result.confirmedWith.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.check_circle_outline,
+                    size: 16,
+                    color: Colors.green,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Checked manually with '
+                      '${result.confirmedWith.map((id) => names[id] ?? 'another part').join(', ')}',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => ref
+                        .read(databaseProvider)
+                        .undoConfirmation(build.id, c.id, result.confirmedWith),
+                    child: const Text('Undo'),
                   ),
                 ],
               ),
@@ -561,7 +598,7 @@ class BuildDetailScreen extends ConsumerWidget {
                   loading: () =>
                       const Center(child: CircularProgressIndicator()),
                   error: (e, st) => Center(child: Text('Error: $e')),
-                                    data: (components) {
+                  data: (components) {
                     final results = validationAsync.value ?? [];
                     ValidationResult? resultFor(int componentId) {
                       for (final r in results) {
@@ -569,6 +606,9 @@ class BuildDetailScreen extends ConsumerWidget {
                       }
                       return null;
                     }
+
+                    // part names by id, used in the "checked manually with" note
+                    final names = {for (final c in components) c.id: c.name};
 
                     // built in categories keep their sections, parts from
                     // categories the user made all land in others
@@ -581,9 +621,11 @@ class BuildDetailScreen extends ConsumerWidget {
                         byCategory.putIfAbsent(c.category, () => []).add(c);
                       }
                     }
-                    otherParts.sort((a, b) => a.category == b.category
-                        ? a.name.compareTo(b.name)
-                        : a.category.compareTo(b.category));
+                    otherParts.sort(
+                      (a, b) => a.category == b.category
+                          ? a.name.compareTo(b.name)
+                          : a.category.compareTo(b.category),
+                    );
 
                     final sections = [
                       ...buildSlotOrder,
@@ -613,6 +655,7 @@ class BuildDetailScreen extends ConsumerWidget {
                                 c,
                                 resultFor(c.id),
                                 quantities[c.id] ?? 1,
+                                names: names,
                               ),
                         ],
                         _sectionHeader(
@@ -634,6 +677,7 @@ class BuildDetailScreen extends ConsumerWidget {
                               resultFor(c.id),
                               quantities[c.id] ?? 1,
                               notes: notesById[c.id],
+                              names: names,
                             ),
                         const SizedBox(height: 8),
                       ],
