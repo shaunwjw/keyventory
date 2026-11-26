@@ -5,7 +5,7 @@ import '../../data/app_database.dart';
 import '../../domain/build_report.dart';
 import 'compare_builds_screen.dart';
 
-const List<String> buildStatuses = ['planned', 'in-progress', 'completed'];
+const List<String> buildStatuses = ['Planned', 'In-progress', 'Completed'];
 
 class BuildsListScreen extends ConsumerWidget {
   const BuildsListScreen({super.key});
