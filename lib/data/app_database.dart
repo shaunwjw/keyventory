@@ -177,7 +177,7 @@ class AppDatabase extends _$AppDatabase {
     await (delete(specOptions)..where((o) => o.id.equals(id))).go();
   }
 
-  Future<int> createBuild({required String name, String status = 'planned'}) {
+  Future<int> createBuild({required String name, String status = 'Planned'}) {
     return into(
       builds,
     ).insert(BuildsCompanion.insert(name: name, status: Value(status)));

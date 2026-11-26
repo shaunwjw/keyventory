@@ -802,7 +802,7 @@ class $BuildsTable extends Builds with TableInfo<$BuildsTable, Build> {
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: false,
-    defaultValue: const Constant('planned'),
+    defaultValue: const Constant('Planned'),
   );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',

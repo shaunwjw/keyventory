@@ -23,7 +23,7 @@ class ComponentSpecs extends Table {
 class Builds extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get name => text()();
-  TextColumn get status => text().withDefault(const Constant('planned'))();
+  TextColumn get status => text().withDefault(const Constant('Planned'))();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 }
 

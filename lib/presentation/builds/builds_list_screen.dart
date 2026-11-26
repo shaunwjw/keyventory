@@ -12,7 +12,7 @@ class BuildsListScreen extends ConsumerWidget {
 
   Future<void> _showNewBuildDialog(BuildContext context, WidgetRef ref) async {
     final controller = TextEditingController();
-    var status = 'planned';
+    var status = 'Planned';
 
     final result = await showDialog<(String, String)>(
       context: context,

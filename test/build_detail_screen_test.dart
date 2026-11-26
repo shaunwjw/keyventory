@@ -30,7 +30,7 @@ Widget _harness({
   final build = Build(
     id: 1,
     name: 'Daily Driver',
-    status: 'planned',
+    status: 'Planned',
     createdAt: DateTime(2026),
   );
 
