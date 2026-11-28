@@ -209,7 +209,8 @@ class _ComponentFormScreenState extends ConsumerState<ComponentFormScreen> {
       }
     }
 
-    if (_isCustom) specs['notes'] = _notesController.text.trim();
+        // notes are saved for every category, a blank value removes the row
+    specs['notes'] = _notesController.text.trim();
 
     // declaring a kit sets the case's own kit to the new kit name
     final declaringKit = category == 'Case' && _isKit && !_alreadyInKit;
@@ -668,18 +669,7 @@ class _ComponentFormScreenState extends ConsumerState<ComponentFormScreen> {
                         return null;
                       },
                     ),
-                    if (_isCustom) ...[
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: _notesController,
-                        decoration: const InputDecoration(
-                          labelText: 'Notes',
-                          alignLabelWithHint: true,
-                        ),
-                        minLines: 3,
-                        maxLines: 6,
-                      ),
-                    ],
+                    
                     if (_selectedCategory == 'Case' && !_alreadyInKit) ...[
                       const SizedBox(height: 16),
                       _kitSection(),
@@ -707,6 +697,20 @@ class _ComponentFormScreenState extends ConsumerState<ComponentFormScreen> {
                             padding: const EdgeInsets.only(bottom: 16),
                             child: _specField(_selectedCategory!, key),
                           ),
+                    ],
+                                        // every category gets notes, saved as the notes spec
+                    if (_selectedCategory != null) ...[
+                      SizedBox(height: _isCustom ? 16 : 4),
+                      TextFormField(
+                        controller: _notesController,
+                        decoration: const InputDecoration(
+                          labelText: 'Notes',
+                          alignLabelWithHint: true,
+                        ),
+                        textCapitalization: TextCapitalization.sentences,
+                        minLines: 3,
+                        maxLines: 6,
+                      ),
                     ],
                     if (isEditing) ...[
                       const SizedBox(height: 8),

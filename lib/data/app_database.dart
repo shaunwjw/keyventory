@@ -511,8 +511,12 @@ class AppDatabase extends _$AppDatabase {
         .go();
   }
 
+    // notes are left out because they have no effect on compatibility
   Future<Map<String, String>> _specMap(int componentId) async {
     final rows = await fetchSpecsFor(componentId);
-    return {for (final r in rows) r.specKey: r.specValue};
+    return {
+      for (final r in rows)
+        if (r.specKey != 'notes') r.specKey: r.specValue,
+    };
   }
 }

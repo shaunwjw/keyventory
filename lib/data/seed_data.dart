@@ -156,7 +156,7 @@ const List<_Part> _catalogue = [
     'layout': '80%/TKL',
     'technology': 'MX (Mechanical)',
     'hotswap/solder': 'Solder',
-    'pcb_outline': 'H87',
+    'pcb_outline': 'H87, H88',
     'connector_type': 'USB-C',
     'stabilizer_support': 'Yes',
     'mounting': 'Universal',
@@ -625,6 +625,8 @@ List<String> checkSeedData() {
     for (final entry in part.specs.entries) {
       final key = entry.key;
       final value = entry.value;
+            // notes are free text on every category
+      if (key == 'notes') continue;
 
       if (!fields.contains(key)) {
         problems.add(
