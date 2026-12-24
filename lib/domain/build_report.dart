@@ -23,6 +23,9 @@ const List<String> buildSlotOrder = [
   'Cable',  
 ];
 
+// categories that ask how many when assigned, everything else just gets 1
+const Set<String> quantityPromptCategories = {'Switch'};
+
 class BuildReport {
   final List<Component> components;
   final List<ValidationResult> results;

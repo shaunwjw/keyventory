@@ -5,14 +5,14 @@ import '../../data/app_database.dart';
 import '../../domain/build_report.dart';
 import 'compare_builds_screen.dart';
 
-const List<String> buildStatuses = ['planned', 'in-progress', 'completed'];
+const List<String> buildStatuses = ['Planned', 'In-progress', 'Completed'];
 
 class BuildsListScreen extends ConsumerWidget {
   const BuildsListScreen({super.key});
 
   Future<void> _showNewBuildDialog(BuildContext context, WidgetRef ref) async {
     final controller = TextEditingController();
-    var status = 'planned';
+    var status = 'Planned';
 
     final result = await showDialog<(String, String)>(
       context: context,

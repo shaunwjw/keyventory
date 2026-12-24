@@ -81,6 +81,8 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   // first few filled in specs of a part, like the line in figure 3.6
   String _specLine(Component c, Map<int, Map<String, String>> specsById) {
     final values = specsById[c.id] ?? const <String, String>{};
+    // custom categories only have notes
+    if (isCustomCategory(c.category)) return (values['notes'] ?? '').trim();
     final shown = <String>[];
     for (final key in categorySpecFields[c.category] ?? const <String>[]) {
       final v = values[key];
@@ -279,17 +281,17 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                                   item.component.category,
                                                 ),
                                                 backgroundColor:
-                                                    categoryColors[item
-                                                            .component
-                                                            .category]
-                                                        ?.withValues(
-                                                          alpha: 0.2,
-                                                        ),
+                                                    (categoryColors[item
+                                                                .component
+                                                                .category] ??
+                                                            Colors.blueGrey)
+                                                        .withValues(alpha: 0.2),
                                                 labelStyle: TextStyle(
                                                   color:
                                                       categoryColors[item
                                                           .component
-                                                          .category],
+                                                          .category] ??
+                                                      Colors.blueGrey,
                                                 ),
                                               ),
                                               const SizedBox(height: 6),
@@ -299,8 +301,14 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                                   fontWeight: FontWeight.bold,
                                                 ),
                                               ),
-                                              Text(item.component.manufacturer),
-                                            
+                                              if (item
+                                                  .component
+                                                  .manufacturer
+                                                  .isNotEmpty)
+                                                Text(
+                                                  item.component.manufacturer,
+                                                ),
+
                                               if (_specLine(
                                                 item.component,
                                                 specsById,
@@ -313,6 +321,9 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                                   style: Theme.of(
                                                     context,
                                                   ).textTheme.bodySmall,
+                                                  maxLines: 2,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
                                                 ),
                                               const SizedBox(height: 4),
                                               Text(

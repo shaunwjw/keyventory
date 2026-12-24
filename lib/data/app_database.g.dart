@@ -802,7 +802,7 @@ class $BuildsTable extends Builds with TableInfo<$BuildsTable, Build> {
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: false,
-    defaultValue: const Constant('planned'),
+    defaultValue: const Constant('Planned'),
   );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
@@ -2247,6 +2247,471 @@ class SpecOptionsCompanion extends UpdateCompanion<SpecOption> {
   }
 }
 
+class $CustomCategoriesTable extends CustomCategories
+    with TableInfo<$CustomCategoriesTable, CustomCategory> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CustomCategoriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, name];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'custom_categories';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CustomCategory> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CustomCategory map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CustomCategory(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+    );
+  }
+
+  @override
+  $CustomCategoriesTable createAlias(String alias) {
+    return $CustomCategoriesTable(attachedDatabase, alias);
+  }
+}
+
+class CustomCategory extends DataClass implements Insertable<CustomCategory> {
+  final int id;
+  final String name;
+  const CustomCategory({required this.id, required this.name});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['name'] = Variable<String>(name);
+    return map;
+  }
+
+  CustomCategoriesCompanion toCompanion(bool nullToAbsent) {
+    return CustomCategoriesCompanion(id: Value(id), name: Value(name));
+  }
+
+  factory CustomCategory.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CustomCategory(
+      id: serializer.fromJson<int>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'name': serializer.toJson<String>(name),
+    };
+  }
+
+  CustomCategory copyWith({int? id, String? name}) =>
+      CustomCategory(id: id ?? this.id, name: name ?? this.name);
+  CustomCategory copyWithCompanion(CustomCategoriesCompanion data) {
+    return CustomCategory(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CustomCategory(')
+          ..write('id: $id, ')
+          ..write('name: $name')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, name);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CustomCategory &&
+          other.id == this.id &&
+          other.name == this.name);
+}
+
+class CustomCategoriesCompanion extends UpdateCompanion<CustomCategory> {
+  final Value<int> id;
+  final Value<String> name;
+  const CustomCategoriesCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+  });
+  CustomCategoriesCompanion.insert({
+    this.id = const Value.absent(),
+    required String name,
+  }) : name = Value(name);
+  static Insertable<CustomCategory> custom({
+    Expression<int>? id,
+    Expression<String>? name,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+    });
+  }
+
+  CustomCategoriesCompanion copyWith({Value<int>? id, Value<String>? name}) {
+    return CustomCategoriesCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CustomCategoriesCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ManualConfirmationsTable extends ManualConfirmations
+    with TableInfo<$ManualConfirmationsTable, ManualConfirmation> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ManualConfirmationsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _assignmentAMeta = const VerificationMeta(
+    'assignmentA',
+  );
+  @override
+  late final GeneratedColumn<int> assignmentA = GeneratedColumn<int>(
+    'assignment_a',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES build_components (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _assignmentBMeta = const VerificationMeta(
+    'assignmentB',
+  );
+  @override
+  late final GeneratedColumn<int> assignmentB = GeneratedColumn<int>(
+    'assignment_b',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES build_components (id) ON DELETE CASCADE',
+    ),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, assignmentA, assignmentB];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'manual_confirmations';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ManualConfirmation> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('assignment_a')) {
+      context.handle(
+        _assignmentAMeta,
+        assignmentA.isAcceptableOrUnknown(
+          data['assignment_a']!,
+          _assignmentAMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_assignmentAMeta);
+    }
+    if (data.containsKey('assignment_b')) {
+      context.handle(
+        _assignmentBMeta,
+        assignmentB.isAcceptableOrUnknown(
+          data['assignment_b']!,
+          _assignmentBMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_assignmentBMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {assignmentA, assignmentB},
+  ];
+  @override
+  ManualConfirmation map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ManualConfirmation(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      assignmentA: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}assignment_a'],
+      )!,
+      assignmentB: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}assignment_b'],
+      )!,
+    );
+  }
+
+  @override
+  $ManualConfirmationsTable createAlias(String alias) {
+    return $ManualConfirmationsTable(attachedDatabase, alias);
+  }
+}
+
+class ManualConfirmation extends DataClass
+    implements Insertable<ManualConfirmation> {
+  final int id;
+  final int assignmentA;
+  final int assignmentB;
+  const ManualConfirmation({
+    required this.id,
+    required this.assignmentA,
+    required this.assignmentB,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['assignment_a'] = Variable<int>(assignmentA);
+    map['assignment_b'] = Variable<int>(assignmentB);
+    return map;
+  }
+
+  ManualConfirmationsCompanion toCompanion(bool nullToAbsent) {
+    return ManualConfirmationsCompanion(
+      id: Value(id),
+      assignmentA: Value(assignmentA),
+      assignmentB: Value(assignmentB),
+    );
+  }
+
+  factory ManualConfirmation.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ManualConfirmation(
+      id: serializer.fromJson<int>(json['id']),
+      assignmentA: serializer.fromJson<int>(json['assignmentA']),
+      assignmentB: serializer.fromJson<int>(json['assignmentB']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'assignmentA': serializer.toJson<int>(assignmentA),
+      'assignmentB': serializer.toJson<int>(assignmentB),
+    };
+  }
+
+  ManualConfirmation copyWith({int? id, int? assignmentA, int? assignmentB}) =>
+      ManualConfirmation(
+        id: id ?? this.id,
+        assignmentA: assignmentA ?? this.assignmentA,
+        assignmentB: assignmentB ?? this.assignmentB,
+      );
+  ManualConfirmation copyWithCompanion(ManualConfirmationsCompanion data) {
+    return ManualConfirmation(
+      id: data.id.present ? data.id.value : this.id,
+      assignmentA: data.assignmentA.present
+          ? data.assignmentA.value
+          : this.assignmentA,
+      assignmentB: data.assignmentB.present
+          ? data.assignmentB.value
+          : this.assignmentB,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ManualConfirmation(')
+          ..write('id: $id, ')
+          ..write('assignmentA: $assignmentA, ')
+          ..write('assignmentB: $assignmentB')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, assignmentA, assignmentB);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ManualConfirmation &&
+          other.id == this.id &&
+          other.assignmentA == this.assignmentA &&
+          other.assignmentB == this.assignmentB);
+}
+
+class ManualConfirmationsCompanion extends UpdateCompanion<ManualConfirmation> {
+  final Value<int> id;
+  final Value<int> assignmentA;
+  final Value<int> assignmentB;
+  const ManualConfirmationsCompanion({
+    this.id = const Value.absent(),
+    this.assignmentA = const Value.absent(),
+    this.assignmentB = const Value.absent(),
+  });
+  ManualConfirmationsCompanion.insert({
+    this.id = const Value.absent(),
+    required int assignmentA,
+    required int assignmentB,
+  }) : assignmentA = Value(assignmentA),
+       assignmentB = Value(assignmentB);
+  static Insertable<ManualConfirmation> custom({
+    Expression<int>? id,
+    Expression<int>? assignmentA,
+    Expression<int>? assignmentB,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (assignmentA != null) 'assignment_a': assignmentA,
+      if (assignmentB != null) 'assignment_b': assignmentB,
+    });
+  }
+
+  ManualConfirmationsCompanion copyWith({
+    Value<int>? id,
+    Value<int>? assignmentA,
+    Value<int>? assignmentB,
+  }) {
+    return ManualConfirmationsCompanion(
+      id: id ?? this.id,
+      assignmentA: assignmentA ?? this.assignmentA,
+      assignmentB: assignmentB ?? this.assignmentB,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (assignmentA.present) {
+      map['assignment_a'] = Variable<int>(assignmentA.value);
+    }
+    if (assignmentB.present) {
+      map['assignment_b'] = Variable<int>(assignmentB.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ManualConfirmationsCompanion(')
+          ..write('id: $id, ')
+          ..write('assignmentA: $assignmentA, ')
+          ..write('assignmentB: $assignmentB')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -2259,6 +2724,11 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $CompatibilityRulesTable compatibilityRules =
       $CompatibilityRulesTable(this);
   late final $SpecOptionsTable specOptions = $SpecOptionsTable(this);
+  late final $CustomCategoriesTable customCategories = $CustomCategoriesTable(
+    this,
+  );
+  late final $ManualConfirmationsTable manualConfirmations =
+      $ManualConfirmationsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -2270,6 +2740,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     buildComponents,
     compatibilityRules,
     specOptions,
+    customCategories,
+    manualConfirmations,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -2293,6 +2765,20 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('build_components', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'build_components',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('manual_confirmations', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'build_components',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('manual_confirmations', kind: UpdateKind.delete)],
     ),
   ]);
 }
@@ -4187,6 +4673,528 @@ typedef $$SpecOptionsTableProcessedTableManager =
       SpecOption,
       PrefetchHooks Function()
     >;
+typedef $$CustomCategoriesTableCreateCompanionBuilder =
+    CustomCategoriesCompanion Function({Value<int> id, required String name});
+typedef $$CustomCategoriesTableUpdateCompanionBuilder =
+    CustomCategoriesCompanion Function({Value<int> id, Value<String> name});
+
+class $$CustomCategoriesTableFilterComposer
+    extends Composer<_$AppDatabase, $CustomCategoriesTable> {
+  $$CustomCategoriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$CustomCategoriesTableOrderingComposer
+    extends Composer<_$AppDatabase, $CustomCategoriesTable> {
+  $$CustomCategoriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$CustomCategoriesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CustomCategoriesTable> {
+  $$CustomCategoriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+}
+
+class $$CustomCategoriesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CustomCategoriesTable,
+          CustomCategory,
+          $$CustomCategoriesTableFilterComposer,
+          $$CustomCategoriesTableOrderingComposer,
+          $$CustomCategoriesTableAnnotationComposer,
+          $$CustomCategoriesTableCreateCompanionBuilder,
+          $$CustomCategoriesTableUpdateCompanionBuilder,
+          (
+            CustomCategory,
+            BaseReferences<
+              _$AppDatabase,
+              $CustomCategoriesTable,
+              CustomCategory
+            >,
+          ),
+          CustomCategory,
+          PrefetchHooks Function()
+        > {
+  $$CustomCategoriesTableTableManager(
+    _$AppDatabase db,
+    $CustomCategoriesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CustomCategoriesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CustomCategoriesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CustomCategoriesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+              }) => CustomCategoriesCompanion(id: id, name: name),
+          createCompanionCallback:
+              ({Value<int> id = const Value.absent(), required String name}) =>
+                  CustomCategoriesCompanion.insert(id: id, name: name),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$CustomCategoriesTable, CustomCategory>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $CustomCategoriesTable,
+                    CustomCategory
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$CustomCategoriesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CustomCategoriesTable,
+      CustomCategory,
+      $$CustomCategoriesTableFilterComposer,
+      $$CustomCategoriesTableOrderingComposer,
+      $$CustomCategoriesTableAnnotationComposer,
+      $$CustomCategoriesTableCreateCompanionBuilder,
+      $$CustomCategoriesTableUpdateCompanionBuilder,
+      (
+        CustomCategory,
+        BaseReferences<_$AppDatabase, $CustomCategoriesTable, CustomCategory>,
+      ),
+      CustomCategory,
+      PrefetchHooks Function()
+    >;
+typedef $$ManualConfirmationsTableCreateCompanionBuilder =
+    ManualConfirmationsCompanion Function({
+      Value<int> id,
+      required int assignmentA,
+      required int assignmentB,
+    });
+typedef $$ManualConfirmationsTableUpdateCompanionBuilder =
+    ManualConfirmationsCompanion Function({
+      Value<int> id,
+      Value<int> assignmentA,
+      Value<int> assignmentB,
+    });
+
+final class $$ManualConfirmationsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $ManualConfirmationsTable,
+          ManualConfirmation
+        > {
+  $$ManualConfirmationsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $BuildComponentsTable _assignmentATable(_$AppDatabase db) => db
+      .buildComponents
+      .createAlias('manual_confirmations__assignment_a__build_components__id');
+
+  $$BuildComponentsTableProcessedTableManager get assignmentA {
+    final $_column = $_itemColumn<int>('assignment_a')!;
+
+    final manager = $$BuildComponentsTableTableManager(
+      $_db,
+      $_db.buildComponents,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_assignmentATable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $BuildComponentsTable _assignmentBTable(_$AppDatabase db) => db
+      .buildComponents
+      .createAlias('manual_confirmations__assignment_b__build_components__id');
+
+  $$BuildComponentsTableProcessedTableManager get assignmentB {
+    final $_column = $_itemColumn<int>('assignment_b')!;
+
+    final manager = $$BuildComponentsTableTableManager(
+      $_db,
+      $_db.buildComponents,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_assignmentBTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$ManualConfirmationsTableFilterComposer
+    extends Composer<_$AppDatabase, $ManualConfirmationsTable> {
+  $$ManualConfirmationsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$BuildComponentsTableFilterComposer get assignmentA {
+    final $$BuildComponentsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.assignmentA,
+      referencedTable: $db.buildComponents,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BuildComponentsTableFilterComposer(
+            $db: $db,
+            $table: $db.buildComponents,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$BuildComponentsTableFilterComposer get assignmentB {
+    final $$BuildComponentsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.assignmentB,
+      referencedTable: $db.buildComponents,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BuildComponentsTableFilterComposer(
+            $db: $db,
+            $table: $db.buildComponents,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ManualConfirmationsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ManualConfirmationsTable> {
+  $$ManualConfirmationsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$BuildComponentsTableOrderingComposer get assignmentA {
+    final $$BuildComponentsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.assignmentA,
+      referencedTable: $db.buildComponents,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BuildComponentsTableOrderingComposer(
+            $db: $db,
+            $table: $db.buildComponents,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$BuildComponentsTableOrderingComposer get assignmentB {
+    final $$BuildComponentsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.assignmentB,
+      referencedTable: $db.buildComponents,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BuildComponentsTableOrderingComposer(
+            $db: $db,
+            $table: $db.buildComponents,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ManualConfirmationsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ManualConfirmationsTable> {
+  $$ManualConfirmationsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  $$BuildComponentsTableAnnotationComposer get assignmentA {
+    final $$BuildComponentsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.assignmentA,
+      referencedTable: $db.buildComponents,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BuildComponentsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.buildComponents,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$BuildComponentsTableAnnotationComposer get assignmentB {
+    final $$BuildComponentsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.assignmentB,
+      referencedTable: $db.buildComponents,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BuildComponentsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.buildComponents,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ManualConfirmationsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ManualConfirmationsTable,
+          ManualConfirmation,
+          $$ManualConfirmationsTableFilterComposer,
+          $$ManualConfirmationsTableOrderingComposer,
+          $$ManualConfirmationsTableAnnotationComposer,
+          $$ManualConfirmationsTableCreateCompanionBuilder,
+          $$ManualConfirmationsTableUpdateCompanionBuilder,
+          (ManualConfirmation, $$ManualConfirmationsTableReferences),
+          ManualConfirmation,
+          PrefetchHooks Function({bool assignmentA, bool assignmentB})
+        > {
+  $$ManualConfirmationsTableTableManager(
+    _$AppDatabase db,
+    $ManualConfirmationsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ManualConfirmationsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ManualConfirmationsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$ManualConfirmationsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> assignmentA = const Value.absent(),
+                Value<int> assignmentB = const Value.absent(),
+              }) => ManualConfirmationsCompanion(
+                id: id,
+                assignmentA: assignmentA,
+                assignmentB: assignmentB,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int assignmentA,
+                required int assignmentB,
+              }) => ManualConfirmationsCompanion.insert(
+                id: id,
+                assignmentA: assignmentA,
+                assignmentB: assignmentB,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ManualConfirmationsTable, ManualConfirmation>(
+                    table,
+                  ),
+                  $$ManualConfirmationsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({assignmentA = false, assignmentB = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (assignmentA) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.assignmentA,
+                                referencedTable:
+                                    $$ManualConfirmationsTableReferences
+                                        ._assignmentATable(db),
+                                referencedColumn:
+                                    $$ManualConfirmationsTableReferences
+                                        ._assignmentATable(db)
+                                        .id,
+                              )
+                              as T;
+                    }
+                    if (assignmentB) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.assignmentB,
+                                referencedTable:
+                                    $$ManualConfirmationsTableReferences
+                                        ._assignmentBTable(db),
+                                referencedColumn:
+                                    $$ManualConfirmationsTableReferences
+                                        ._assignmentBTable(db)
+                                        .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$ManualConfirmationsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ManualConfirmationsTable,
+      ManualConfirmation,
+      $$ManualConfirmationsTableFilterComposer,
+      $$ManualConfirmationsTableOrderingComposer,
+      $$ManualConfirmationsTableAnnotationComposer,
+      $$ManualConfirmationsTableCreateCompanionBuilder,
+      $$ManualConfirmationsTableUpdateCompanionBuilder,
+      (ManualConfirmation, $$ManualConfirmationsTableReferences),
+      ManualConfirmation,
+      PrefetchHooks Function({bool assignmentA, bool assignmentB})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -4203,4 +5211,8 @@ class $AppDatabaseManager {
       $$CompatibilityRulesTableTableManager(_db, _db.compatibilityRules);
   $$SpecOptionsTableTableManager get specOptions =>
       $$SpecOptionsTableTableManager(_db, _db.specOptions);
+  $$CustomCategoriesTableTableManager get customCategories =>
+      $$CustomCategoriesTableTableManager(_db, _db.customCategories);
+  $$ManualConfirmationsTableTableManager get manualConfirmations =>
+      $$ManualConfirmationsTableTableManager(_db, _db.manualConfirmations);
 }

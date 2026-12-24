@@ -6,11 +6,14 @@ import '../domain/validation_result.dart';
 import '../domain/build_report.dart';
 import '../domain/inventory_item.dart';
 
-final buildValidationProvider = FutureProvider<List<ValidationResult>>((
-  ref,
-) async {
+final buildValidationProvider =
+    FutureProvider<List<ValidationResult>>((ref) async {
+  final buildId = ref.watch(selectedBuildIdProvider);
+  if (buildId == null) return [];
+
   final components = await ref.watch(selectedBuildComponentsProvider.future);
   if (components.isEmpty) return [];
+  final confirmed = await ref.watch(confirmedPairsProvider(buildId).future);
 
   final db = ref.read(databaseProvider);
   final specs = await db.fetchSpecsForComponents(
@@ -18,7 +21,12 @@ final buildValidationProvider = FutureProvider<List<ValidationResult>>((
   );
   final rules = await db.fetchAllRules();
 
-  return validateBuild(components: components, allSpecs: specs, rules: rules);
+  return validateBuild(
+    components: components,
+    allSpecs: specs,
+    rules: rules,
+    confirmedPairs: confirmed,
+  );
 });
 
 final databaseProvider = Provider<AppDatabase>((ref) {
@@ -62,6 +70,7 @@ final buildReportProvider =
     return const BuildReport(components: [], results: []);
   }
 
+  final confirmed = await ref.watch(confirmedPairsProvider(buildId).future);
   final db = ref.read(databaseProvider);
   final specs = await db.fetchSpecsForComponents(
     components.map((c) => c.id).toList(),
@@ -70,7 +79,12 @@ final buildReportProvider =
 
   return BuildReport(
     components: components,
-    results: validateBuild(components: components, allSpecs: specs, rules: rules),
+    results: validateBuild(
+      components: components,
+      allSpecs: specs,
+      rules: rules,
+      confirmedPairs: confirmed,
+    ),
   );
 });
 
@@ -90,4 +104,18 @@ final specOptionsProvider = StreamProvider<List<SpecOption>>(
 
 final allSpecsProvider = StreamProvider<List<ComponentSpec>>(
   (ref) => ref.watch(databaseProvider).watchAllSpecs(),
+);
+
+final customCategoriesProvider = StreamProvider<List<CustomCategory>>(
+  (ref) => ref.watch(databaseProvider).watchCustomCategories(),
+);
+
+final assignedBuildsProvider = StreamProvider.family<
+    List<({Build build, int quantity})>, int>(
+  (ref, componentId) =>
+      ref.watch(databaseProvider).watchBuildsForComponent(componentId),
+);
+
+final confirmedPairsProvider = StreamProvider.family<Set<String>, int>(
+  (ref, buildId) => ref.watch(databaseProvider).watchConfirmedPairs(buildId),
 );

@@ -23,7 +23,7 @@ class ComponentSpecs extends Table {
 class Builds extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get name => text()();
-  TextColumn get status => text().withDefault(const Constant('planned'))();
+  TextColumn get status => text().withDefault(const Constant('Planned'))();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 }
 
@@ -61,5 +61,26 @@ class SpecOptions extends Table {
   @override
   List<Set<Column>> get uniqueKeys => [
         {fieldId, value},
+      ];
+}
+
+// categories the user made, parts store the name in their category column
+class CustomCategories extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text().unique()();
+}
+
+// a manual check the user confirmed, tied to the two assignments it is about
+// assignmentA is always the smaller id so a pair is only stored one way
+class ManualConfirmations extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get assignmentA =>
+      integer().references(BuildComponents, #id, onDelete: KeyAction.cascade)();
+  IntColumn get assignmentB =>
+      integer().references(BuildComponents, #id, onDelete: KeyAction.cascade)();
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+        {assignmentA, assignmentB},
       ];
 }

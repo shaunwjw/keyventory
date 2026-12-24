@@ -3,6 +3,7 @@ import 'package:drift_flutter/drift_flutter.dart';
 import 'tables.dart';
 import 'seed_data.dart';
 import '../domain/inventory_item.dart';
+import '../domain/validation_result.dart';
 
 part 'app_database.g.dart';
 
@@ -14,6 +15,8 @@ part 'app_database.g.dart';
     BuildComponents,
     CompatibilityRules,
     SpecOptions,
+    CustomCategories,
+    ManualConfirmations,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -21,8 +24,8 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
     : super(executor ?? driftDatabase(name: 'keyventory'));
 
-  @override
-  int get schemaVersion => 4;
+    @override
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -35,9 +38,21 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(specOptions);
         await m.addColumn(compatibilityRules, compatibilityRules.skipIfPresent);
       }
-            if (from < 4) {
-        await m.addColumn(compatibilityRules, compatibilityRules.onlyWhenValueA);
-        await m.addColumn(compatibilityRules, compatibilityRules.requiredValueB);
+      if (from < 4) {
+        await m.addColumn(
+          compatibilityRules,
+          compatibilityRules.onlyWhenValueA,
+        );
+        await m.addColumn(
+          compatibilityRules,
+          compatibilityRules.requiredValueB,
+        );
+      }
+            if (from < 5) {
+        await m.createTable(customCategories);
+      }
+            if (from < 6) {
+        await m.createTable(manualConfirmations);
       }
     },
     beforeOpen: (details) async {
@@ -63,6 +78,7 @@ class AppDatabase extends _$AppDatabase {
   }) async {
     return transaction(() async {
       int id;
+      Map<String, String>? specsBefore;
       if (componentId == null) {
         // creating a new component
         id = await into(components).insert(
@@ -76,6 +92,7 @@ class AppDatabase extends _$AppDatabase {
       } else {
         // editing an existing component
         id = componentId;
+        specsBefore = await _specMap(id);
         final used = await unitsUsed(id);
         if (quantity < used) {
           throw StateError(
@@ -120,6 +137,14 @@ class AppDatabase extends _$AppDatabase {
         }
       }
 
+      // a confirmation only holds for the specs it was made with
+      if (specsBefore != null) {
+        final specsAfter = await _specMap(id);
+        final changed = specsBefore.length != specsAfter.length ||
+            specsBefore.entries.any((e) => specsAfter[e.key] != e.value);
+        if (changed) await clearConfirmationsFor(id);
+      }
+
       return id;
     });
   }
@@ -152,7 +177,7 @@ class AppDatabase extends _$AppDatabase {
     await (delete(specOptions)..where((o) => o.id.equals(id))).go();
   }
 
-  Future<int> createBuild({required String name, String status = 'planned'}) {
+  Future<int> createBuild({required String name, String status = 'Planned'}) {
     return into(
       builds,
     ).insert(BuildsCompanion.insert(name: name, status: Value(status)));
@@ -307,5 +332,191 @@ class AppDatabase extends _$AppDatabase {
     if (error != null) return error;
     await unassignComponentFromBuild(buildId, oldComponentId);
     return null;
+  }
+
+  // returns null on success or a message saying why it was refused
+  Future<String?> updateAssignmentQuantity(
+    int buildId,
+    int componentId,
+    int newQuantity,
+  ) {
+    return transaction(() async {
+      if (newQuantity < 1) return 'Quantity must be at least 1.';
+
+      final component = await (select(
+        components,
+      )..where((c) => c.id.equals(componentId))).getSingleOrNull();
+      if (component == null) return 'That component no longer exists.';
+
+      final rows =
+          await (select(buildComponents)..where(
+                (bc) =>
+                    bc.buildId.equals(buildId) &
+                    bc.componentId.equals(componentId),
+              ))
+              .get();
+      if (rows.isEmpty) return 'That part is not in this build.';
+
+      // this build can hold what is still free plus what it already has
+      final current = rows.first.quantity;
+      final remaining = component.quantity - await unitsUsed(componentId);
+      final maxForThisBuild = remaining + current;
+
+      if (newQuantity > maxForThisBuild) {
+        return 'Only $maxForThisBuild of ${component.name} can go in this build.';
+      }
+
+      await (update(buildComponents)..where(
+            (bc) =>
+                bc.buildId.equals(buildId) & bc.componentId.equals(componentId),
+          ))
+          .write(BuildComponentsCompanion(quantity: Value(newQuantity)));
+      return null;
+    });
+  }
+
+  // makes a kit, the name becomes a kit option on the case and on each category it includes
+  Future<void> createKit(String name, List<String> includedCategories) async {
+    await transaction(() async {
+      for (final category in {'Case', ...includedCategories}) {
+        await addSpecOption('$category.kit', name);
+      }
+    });
+  }
+
+    Stream<List<CustomCategory>> watchCustomCategories() => (select(customCategories)
+        ..orderBy([(c) => OrderingTerm.asc(c.name)]))
+      .watch();
+
+  Future<void> addCustomCategory(String name) async {
+    await into(customCategories).insert(
+      CustomCategoriesCompanion.insert(name: name),
+      mode: InsertMode.insertOrIgnore,
+    );
+  }
+
+  // returns null on success, or why it was refused
+  Future<String?> deleteCustomCategory(int id, String name) async {
+    final inUse = await (select(components)
+          ..where((c) => c.category.equals(name)))
+        .get();
+    if (inUse.isNotEmpty) {
+      return 'Some parts still use "$name", delete or move them first';
+    }
+    await (delete(customCategories)..where((c) => c.id.equals(id))).go();
+    return null;
+  }
+
+    // builds a part is assigned to and how many units each build uses
+  Stream<List<({Build build, int quantity})>> watchBuildsForComponent(
+    int componentId,
+  ) {
+    final query = select(buildComponents).join([
+      innerJoin(builds, builds.id.equalsExp(buildComponents.buildId)),
+    ])
+      ..where(buildComponents.componentId.equals(componentId))
+      ..orderBy([OrderingTerm.asc(builds.name)]);
+
+    return query.watch().map(
+          (rows) => rows
+              .map((row) => (
+                    build: row.readTable(builds),
+                    quantity: row.readTable(buildComponents).quantity,
+                  ))
+              .toList(),
+        );
+  }
+
+    // pairs of parts in a build whose manual check was confirmed, as "low-high" ids
+  Stream<Set<String>> watchConfirmedPairs(int buildId) {
+    final a = alias(buildComponents, 'a');
+    final b = alias(buildComponents, 'b');
+
+    final query = select(manualConfirmations).join([
+      innerJoin(a, a.id.equalsExp(manualConfirmations.assignmentA)),
+      innerJoin(b, b.id.equalsExp(manualConfirmations.assignmentB)),
+    ])
+      ..where(a.buildId.equals(buildId));
+
+    return query.watch().map(
+          (rows) => <String>{
+            for (final row in rows)
+              pairKey(row.readTable(a).componentId, row.readTable(b).componentId),
+          },
+        );
+  }
+
+  Future<int?> _assignmentId(int buildId, int componentId) async {
+    final rows = await (select(buildComponents)
+          ..where((bc) =>
+              bc.buildId.equals(buildId) & bc.componentId.equals(componentId)))
+        .get();
+    return rows.isEmpty ? null : rows.first.id;
+  }
+
+  // confirms the manual checks between a part and each of the given parts
+  Future<void> confirmPairs(
+    int buildId,
+    int componentId,
+    List<int> otherIds,
+  ) async {
+    await transaction(() async {
+      final mine = await _assignmentId(buildId, componentId);
+      if (mine == null) return;
+
+      for (final other in otherIds) {
+        final theirs = await _assignmentId(buildId, other);
+        if (theirs == null) continue;
+        await into(manualConfirmations).insert(
+          ManualConfirmationsCompanion.insert(
+            assignmentA: mine < theirs ? mine : theirs,
+            assignmentB: mine < theirs ? theirs : mine,
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
+      }
+    });
+  }
+
+  Future<void> undoConfirmation(
+    int buildId,
+    int componentId,
+    List<int> otherIds,
+  ) async {
+    final mine = await _assignmentId(buildId, componentId);
+    if (mine == null) return;
+
+    for (final other in otherIds) {
+      final theirs = await _assignmentId(buildId, other);
+      if (theirs == null) continue;
+      final low = mine < theirs ? mine : theirs;
+      final high = mine < theirs ? theirs : mine;
+      await (delete(manualConfirmations)
+            ..where((m) =>
+                m.assignmentA.equals(low) & m.assignmentB.equals(high)))
+          .go();
+    }
+  }
+
+  // wipes the confirmations of every assignment of this part
+  Future<void> clearConfirmationsFor(int componentId) async {
+    final mine = await (select(buildComponents)
+          ..where((bc) => bc.componentId.equals(componentId)))
+        .get();
+    final ids = mine.map((bc) => bc.id).toList();
+    if (ids.isEmpty) return;
+
+    await (delete(manualConfirmations)
+          ..where((m) => m.assignmentA.isIn(ids) | m.assignmentB.isIn(ids)))
+        .go();
+  }
+
+    // notes are left out because they have no effect on compatibility
+  Future<Map<String, String>> _specMap(int componentId) async {
+    final rows = await fetchSpecsFor(componentId);
+    return {
+      for (final r in rows)
+        if (r.specKey != 'notes') r.specKey: r.specValue,
+    };
   }
 }
