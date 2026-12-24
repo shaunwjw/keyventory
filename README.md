@@ -43,7 +43,7 @@ The following workflow demonstrates how Keyventory can be used to manage mechani
 5) Manage Multiple Builds
 
 - Create additional keyboard build configurations.
-- Compare builds (Build Details page, "leftwards arrow over rightwards arrow" symbol on the top right of the screen" and review component assignments.
+- Compare builds (Build Details page, "⇄" symbol on the top right of the screen" and review component assignments.
 - Monitor component usage across different builds (scroll to the bottom of any item in the inventory).
 
 ## Key Features
